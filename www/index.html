@@ -17,7 +17,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding: 24px 16px;
+    padding: 24px 16px 100px 16px; /* Отступ снизу для нижней панели */
     transition: background 0.8s ease;
 }
 body.clear   { background: linear-gradient(135deg, #56CCF2 0%, #2F80ED 100%); }
@@ -49,7 +49,7 @@ body.night   { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5
 }
 .search-bar button:hover { background: rgba(255,255,255,0.35); }
 
-.current-card, .forecast {
+.current-card, .forecast, .settings-card {
     background: rgba(255,255,255,0.15);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(255,255,255,0.25);
@@ -91,14 +91,49 @@ body.night   { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5
 .forecast-day .day-temp { font-size: 18px; font-weight: 600; }
 .forecast-day .day-temp span { font-size: 13px; opacity: 0.7; font-weight: 400; }
 
+/* Настройки */
+.settings-card h2 { font-size: 18px; margin-bottom: 14px; font-weight: 600; }
+.settings-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(255,255,255,0.1); padding: 14px 16px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.15);
+}
+.settings-item button {
+    background: rgba(255,255,255,0.25); color: #fff; border: none;
+    padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    transition: background 0.2s;
+}
+.settings-item button:hover { background: rgba(255,255,255,0.4); }
+.settings-item button:disabled { opacity: 0.5; cursor: not-allowed; }
+#updateStatus { font-size: 13px; margin-top: 8px; opacity: 0.9; text-align: center; }
+
 .error {
     background: rgba(255, 60, 60, 0.25);
     border: 1px solid rgba(255, 60, 60, 0.5);
     padding: 14px; border-radius: 12px; text-align: center; font-size: 14px;
+    margin-bottom: 20px;
 }
 .hidden { display: none; }
 .loading { opacity: 0.5; pointer-events: none; }
 
+/* Нижняя панель навигации */
+.bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(20, 20, 30, 0.85);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255,255,255,0.15);
+    display: flex; justify-content: space-around;
+    padding: 12px 0 20px 0; z-index: 100;
+}
+.nav-item {
+    display: flex; flex-direction: column; align-items: center;
+    color: rgba(255,255,255,0.6); cursor: pointer; font-size: 12px; font-weight: 600;
+    transition: color 0.2s; width: 50%;
+}
+.nav-item.active { color: #fff; }
+.nav-item svg { margin-bottom: 4px; width: 24px; height: 24px; }
+
+/* Оверлеи */
 .geo-overlay {
     position: fixed; inset: 0; z-index: 999;
     background: rgba(0,0,0,0.45);
@@ -112,44 +147,29 @@ body.night   { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5
 .geo-card {
     background: rgba(255,255,255,0.18);
     border: 1px solid rgba(255,255,255,0.3);
-    border-radius: 24px;
-    padding: 36px 32px;
-    text-align: center;
-    max-width: 340px;
-    width: 90%;
+    border-radius: 24px; padding: 36px 32px; text-align: center;
+    max-width: 340px; width: 90%;
     box-shadow: 0 20px 60px rgba(0,0,0,0.35);
-    transform: scale(0.9);
-    transition: transform 0.3s ease;
-    color: #fff;
+    transform: scale(0.9); transition: transform 0.3s ease; color: #fff;
 }
 .geo-overlay.active .geo-card { transform: scale(1); }
 
-.geo-card .geo-icon { font-size: 48px; margin-bottom: 12px; display: block; }
 .geo-card .geo-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
 .geo-card .geo-sub { font-size: 14px; opacity: 0.85; line-height: 1.4; }
-.geo-card .geo-city {
-    font-size: 22px; font-weight: 700; margin-top: 6px;
-    color: #fff;
-    text-shadow: 0 2px 10px rgba(0,0,0,0.3);
-}
+.geo-card .geo-city { font-size: 22px; font-weight: 700; margin-top: 6px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
 
 .spinner {
-    width: 48px; height: 48px;
-    border: 4px solid rgba(255,255,255,0.25);
-    border-top-color: #fff;
-    border-radius: 50%;
-    margin: 0 auto 20px;
+    width: 48px; height: 48px; border: 4px solid rgba(255,255,255,0.25);
+    border-top-color: #fff; border-radius: 50%; margin: 0 auto 20px;
     animation: spin 0.9s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .success-check {
     width: 64px; height: 64px; margin: 0 auto 16px;
-    border-radius: 50%;
-    background: #2ecc71;
+    border-radius: 50%; background: #2ecc71;
     display: flex; align-items: center; justify-content: center;
-    font-size: 32px;
-    animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    font-size: 32px; animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     box-shadow: 0 8px 24px rgba(46,204,113,0.5);
 }
 @keyframes pop {
@@ -166,55 +186,83 @@ body.night   { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5
 </head>
 <body>
 <div class="app">
-    <header class="search-bar">
-        <input type="text" id="cityInput" placeholder="Введите город..." autocomplete="off">
-        <button id="searchBtn" title="Найти">
-            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
-        </button>
-        <button id="geoBtn" title="Моё местоположение">
-            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 8a4 4 0 1 0 4 4 4 4 0 0 0-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 7-7 7 7 0 0 1-7 7z"/></svg>
-        </button>
-        <button id="unitBtn" title="Переключить °C/°F">°C</button>
-    </header>
+    <!-- ЭКРАН ПОГОДЫ -->
+    <div id="screen-weather">
+        <header class="search-bar">
+            <input type="text" id="cityInput" placeholder="Введите город..." autocomplete="off">
+            <button id="searchBtn" title="Найти">
+                <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+            </button>
+            <button id="geoBtn" title="Моё местоположение">
+                <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 8a4 4 0 1 0 4 4 4 4 0 0 0-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 7-7 7 7 0 0 1-7 7z"/></svg>
+            </button>
+            <button id="unitBtn" title="Переключить °C/°F">°C</button>
+        </header>
 
-    <main id="current" class="current-card hidden">
-        <div class="current-top">
-            <div>
-                <h1 id="cityName">—</h1>
-                <p id="dateNow" class="date"></p>
+        <div id="error" class="error hidden"></div>
+
+        <main id="current" class="current-card hidden">
+            <div class="current-top">
+                <div>
+                    <h1 id="cityName">—</h1>
+                    <p id="dateNow" class="date"></p>
+                </div>
+                <img id="currentIcon" src="" alt="">
             </div>
-            <img id="currentIcon" src="" alt="">
-        </div>
-        <div class="current-main">
-            <div class="temp" id="currentTemp">—°</div>
-            <div class="details">
-                <p id="currentDesc">—</p>
-                <p>Ощущается: <span id="feelsLike">—</span></p>
-                <p>Влажность: <span id="humidity">—</span></p>
-                <p>Ветер: <span id="wind">—</span></p>
+            <div class="current-main">
+                <div class="temp" id="currentTemp">—°</div>
+                <div class="details">
+                    <p id="currentDesc">—</p>
+                    <p>Ощущается: <span id="feelsLike">—</span></p>
+                    <p>Влажность: <span id="humidity">—</span></p>
+                    <p>Ветер: <span id="wind">—</span></p>
+                </div>
             </div>
-        </div>
-        <div class="extra">
-            <span id="sunrise">🌅 —</span>
-            <span id="sunset">🌇 —</span>
-            <span id="pressure">📊 —</span>
-        </div>
-    </main>
+            <div class="extra">
+                <span id="sunrise">🌅 —</span>
+                <span id="sunset">🌇 —</span>
+                <span id="pressure">📊 —</span>
+            </div>
+        </main>
 
-    <section id="forecast" class="forecast hidden">
-        <h2>Прогноз на 5 дней</h2>
-        <div class="forecast-grid" id="forecastGrid"></div>
-    </section>
+        <section id="forecast" class="forecast hidden">
+            <h2>Прогноз на 5 дней</h2>
+            <div class="forecast-grid" id="forecastGrid"></div>
+        </section>
+    </div>
 
-    <div id="error" class="error hidden"></div>
+    <!-- ЭКРАН НАСТРОЕК -->
+    <div id="screen-settings" class="hidden">
+        <div class="settings-card">
+            <h2>Настройки</h2>
+            <div class="settings-item">
+                <span>Обновление приложения</span>
+                <button id="checkUpdatesBtn">Проверить</button>
+            </div>
+            <div id="updateStatus"></div>
+        </div>
+    </div>
 </div>
 
+<!-- НИЖНЯЯ ПАНЕЛЬ -->
+<nav class="bottom-nav">
+    <div class="nav-item active" id="nav-weather">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg>
+        Погода
+    </div>
+    <div class="nav-item" id="nav-settings">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
+        Настройки
+    </div>
+</nav>
+
+<!-- Оверлей геолокации -->
 <div id="geoOverlay" class="geo-overlay">
     <div class="geo-card">
         <div id="geoLoading">
             <div class="spinner"></div>
             <div class="geo-title">Определяем местоположение…</div>
-            <div class="geo-sub">Разреши доступ к геолокации в браузере</div>
+            <div class="geo-sub">Разреши доступ к геолокации</div>
         </div>
         <div id="geoSuccess" class="hidden">
             <div class="success-check">✓</div>
@@ -227,12 +275,14 @@ body.night   { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5
 
 <script>
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
+const GITHUB_REPO = 'roman-tt-ru-tt/Weather'; // Для проверки обновлений
+const CURRENT_VERSION = '1.0.0'; // Версия твоего приложения
 
 const state = {
     units: 'metric',
     unitSymbol: '°C',
     windSymbol: 'м/с',
-    currentCity: 'Minsk',
+    currentCity: localStorage.getItem('weather_city') || 'Minsk',
     coords: null,
 };
 
@@ -251,6 +301,62 @@ const geoLoading   = $('geoLoading');
 const geoSuccess   = $('geoSuccess');
 const geoCityName  = $('geoCityName');
 
+// --- Навигация и Настройки ---
+const navWeather   = $('nav-weather');
+const navSettings  = $('nav-settings');
+const screenWeather= $('screen-weather');
+const screenSettings= $('screen-settings');
+const checkUpdatesBtn = $('checkUpdatesBtn');
+const updateStatus = $('updateStatus');
+
+function showScreen(screen) {
+    if (screen === 'weather') {
+        screenWeather.classList.remove('hidden');
+        screenSettings.classList.add('hidden');
+        navWeather.classList.add('active');
+        navSettings.classList.remove('active');
+    } else {
+        screenWeather.classList.add('hidden');
+        screenSettings.classList.remove('hidden');
+        navWeather.classList.remove('active');
+        navSettings.classList.add('active');
+    }
+}
+
+navWeather.addEventListener('click', () => showScreen('weather'));
+navSettings.addEventListener('click', () => showScreen('settings'));
+
+// --- Проверка обновлений ---
+checkUpdatesBtn.addEventListener('click', async () => {
+    checkUpdatesBtn.disabled = true;
+    updateStatus.textContent = 'Проверка...';
+    updateStatus.style.color = '#fff';
+    
+    try {
+        const response = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`);
+        if (!response.ok) throw new Error('Не удалось получить данные о релизах');
+        
+        const data = await response.json();
+        const latestVersion = data.tag_name.replace('v', ''); // Убираем 'v' из тега, если есть
+        
+        // Сравниваем версии
+        if (latestVersion !== CURRENT_VERSION) {
+            updateStatus.innerHTML = `Доступна новая версия: <b>${data.tag_name}</b><br>
+                <a href="${data.html_url}" target="_blank" style="color:#56CCF2; text-decoration:underline; margin-top:5px; display:inline-block;">Скачать обновление</a>`;
+        } else {
+            updateStatus.textContent = 'У вас последняя версия ✓';
+            updateStatus.style.color = '#2ecc71';
+        }
+    } catch (err) {
+        updateStatus.textContent = 'Ошибка проверки обновлений';
+        updateStatus.style.color = '#ff6b6b';
+        console.error(err);
+    } finally {
+        checkUpdatesBtn.disabled = false;
+    }
+});
+
+// --- Погода (Логика) ---
 function showError(msg) {
     errorBox.textContent = msg;
     errorBox.classList.remove('hidden');
@@ -289,46 +395,23 @@ function hideGeoOverlay() {
     geoOverlay.classList.remove('active');
 }
 
-// Универсальное получение координат: нативный плагин или браузерный fallback
 async function getGeoPosition() {
-    // Capacitor нативный плагин
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation) {
         const { Geolocation } = window.Capacitor.Plugins;
         try {
             const permission = await Geolocation.requestPermissions();
-            if (permission.location === 'denied') {
-                throw new Error('Доступ к геолокации запрещён');
-            }
-            const position = await Geolocation.getCurrentPosition({
-                enableHighAccuracy: true,
-                timeout: 10000,
-            });
-            return {
-                coords: {
-                    latitude: position.coords.latitude,
-                    longitude: position.coords.longitude,
-                },
-            };
+            if (permission.location === 'denied') throw new Error('Доступ к геолокации запрещён');
+            const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
+            return { coords: { latitude: position.coords.latitude, longitude: position.coords.longitude } };
         } catch (e) {
             throw new Error(e.message || 'Ошибка геолокации');
         }
     }
-
-    // Браузерный fallback
-    if (!navigator.geolocation) {
-        throw new Error('Геолокация не поддерживается');
-    }
+    if (!navigator.geolocation) throw new Error('Геолокация не поддерживается');
     return new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(
             resolve,
-            (err) => {
-                const msgs = {
-                    1: 'Доступ к геолокации запрещён',
-                    2: 'Не удалось определить местоположение',
-                    3: 'Время ожидания истекло',
-                };
-                reject(new Error(msgs[err.code] || 'Ошибка геолокации'));
-            },
+            (err) => reject(new Error('Ошибка геолокации')),
             { enableHighAccuracy: true, timeout: 10000 }
         );
     });
@@ -356,8 +439,12 @@ async function fetchForecastByCoords(lat, lon) {
 function renderCurrent(data) {
     const { name, main, weather, wind, sys, dt } = data;
     const w = weather[0];
-    const isDay = w.icon.endsWith('d');
-    setBackground(w.main, isDay);
+    setBackground(w.main, w.icon.endsWith('d'));
+
+    // Сохраняем город в память
+    if (!state.coords) {
+        localStorage.setItem('weather_city', name);
+    }
 
     $('cityName').textContent = name;
     $('dateNow').textContent = formatDate(dt, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -392,15 +479,12 @@ function renderForecast(data) {
     days.forEach(d => {
         const date = new Date(d.dt * 1000);
         const dayName = date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
-        const icon = d.weather[0].icon;
-        const tempMax = Math.round(d.main.temp_max);
-        const tempMin = Math.round(d.main.temp_min);
         const el = document.createElement('div');
         el.className = 'forecast-day';
         el.innerHTML = `
             <div class="day-name">${dayName}</div>
-            <img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="${d.weather[0].description}">
-            <div class="day-temp">${tempMax}° <span>${tempMin}°</span></div>
+            <img src="https://openweathermap.org/img/wn/${d.weather[0].icon}@2x.png" alt="icon">
+            <div class="day-temp">${Math.round(d.main.temp_max)}° <span>${Math.round(d.main.temp_min)}°</span></div>
         `;
         forecastGrid.appendChild(el);
     });
@@ -418,8 +502,7 @@ async function loadWeather() {
             current = await fetchCurrentByCity(state.currentCity);
         }
         renderCurrent(current);
-        const { lat, lon } = current.coord;
-        const forecast = await fetchForecastByCoords(lat, lon);
+        const forecast = await fetchForecastByCoords(current.coord.lat, current.coord.lon);
         renderForecast(forecast);
     } catch (err) {
         showError(err.message);
@@ -445,15 +528,11 @@ geoBtn.addEventListener('click', async () => {
     try {
         const pos = await getGeoPosition();
         state.coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-
         const current = await fetchCurrentByCoords(state.coords.lat, state.coords.lon);
-        const cityName = `${current.name}${current.sys?.country ? ', ' + current.sys.country : ''}`;
-        showGeoSuccess(cityName);
+        showGeoSuccess(`${current.name}${current.sys?.country ? ', ' + current.sys.country : ''}`);
         renderCurrent(current);
-
         const forecast = await fetchForecastByCoords(current.coord.lat, current.coord.lon);
         renderForecast(forecast);
-
         setTimeout(() => hideGeoOverlay(), 1500);
     } catch (err) {
         hideGeoOverlay();
