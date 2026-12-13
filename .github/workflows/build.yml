@@ -30,17 +30,22 @@ jobs:
         run: npm install
 
       - name: Build Web App
-        run: npm run build  # <--- Собираем React в папку dist
+        run: npm run build
 
       - name: Add Android platform
         run: |
           npx cap add android
           npx cap sync
 
-      - name: Add Geolocation permissions
+      - name: Add Permissions to Manifest
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
+          # Геолокация
           sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />' "$MANIFEST"
+          # Уведомления (Android 13+)
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />' "$MANIFEST"
+          # Интернет
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
 
       - name: Decode Keystore
         env:
