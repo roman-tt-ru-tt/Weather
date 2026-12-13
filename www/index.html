@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Погода</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px;
+    transition: background 0.8s ease;
+}
+body.clear   { background: linear-gradient(135deg, #56CCF2 0%, #2F80ED 100%); }
+body.clouds  { background: linear-gradient(135deg, #bdc3c7 0%, #2c3e50 100%); }
+body.rain    { background: linear-gradient(135deg, #4b79a1 0%, #283e51 100%); }
+body.snow    { background: linear-gradient(135deg, #e6dada 0%, #274046 100%); }
+body.night   { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); }
+
+.app { width: 100%; max-width: 720px; }
+
+/* Поиск */
+.search-bar {
+    display: flex; gap: 8px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 10px; border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.25);
+    margin-bottom: 20px;
+}
+.search-bar input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: #fff; font-size: 16px; padding: 8px 12px;
+}
+.search-bar input::placeholder { color: rgba(255,255,255,0.7); }
+.search-bar button {
+    background: rgba(255,255,255,0.2); border: none; border-radius: 10px;
+    color: #fff; padding: 8px 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s; font-weight: 600; font-size: 14px;
+}
+.search-bar button:hover { background: rgba(255,255,255,0.35); }
+
+/* Карточки */
+.current-card, .forecast {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 20px; padding: 24px; margin-bottom: 20px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    animation: fadeIn 0.5s ease;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.current-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.current-top h1 { font-size: 28px; font-weight: 700; }
+.current-top .date { font-size: 14px; opacity: 0.8; margin-top: 4px; }
+#currentIcon { width: 90px; height: 90px; }
+
+.current-main { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.temp { font-size: 72px; font-weight: 300; line-height: 1; }
+.details p { font-size: 14px; margin: 4px 0; opacity: 0.95; }
+.details p:first-child { font-size: 18px; font-weight: 600; text-transform: capitalize; margin-bottom: 8px; }
+
+.extra {
+    display: flex; justify-content: space-around; flex-wrap: wrap; gap: 8px;
+    margin-top: 20px; padding-top: 16px;
+    border-top: 1px solid rgba(255,255,255,0.2); font-size: 14px; opacity: 0.9;
+}
+
+/* Прогноз */
+.forecast h2 { font-size: 18px; margin-bottom: 14px; font-weight: 600; }
+.forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; }
+.forecast-day {
+    background: rgba(255,255,255,0.1); border-radius: 14px; padding: 12px;
+    text-align: center; border: 1px solid rgba(255,255,255,0.15);
+    transition: transform 0.2s, background 0.2s;
+}
+.forecast-day:hover { transform: translateY(-3px); background: rgba(255,255,255,0.2); }
+.forecast-day .day-name { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.forecast-day img { width: 48px; height: 48px; }
+.forecast-day .day-temp { font-size: 18px; font-weight: 600; }
+.forecast-day .day-temp span { font-size: 13px; opacity: 0.7; font-weight: 400; }
+
+/* Ошибка и скрытие */
+.error {
+    background: rgba(255, 60, 60, 0.25);
+    border: 1px solid rgba(255, 60, 60, 0.5);
+    padding: 14px; border-radius: 12px; text-align: center; font-size: 14px;
+}
+.hidden { display: none; }
+.loading { opacity: 0.5; pointer-events: none; }
+
+/* === Оверлей геолокации === */
+.geo-overlay {
+    position: fixed; inset: 0; z-index: 999;
+    background: rgba(0,0,0,0.45);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+.geo-overlay.active { opacity: 1; pointer-events: auto; }
+
+.geo-card {
+    background: rgba(255,255,255,0.18);
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 24px;
+    padding: 36px 32px;
+    text-align: center;
+    max-width: 340px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+    color: #fff;
+}
+.geo-overlay.active .geo-card { transform: scale(1); }
+
+.geo-card .geo-icon { font-size: 48px; margin-bottom: 12px; display: block; }
+.geo-card .geo-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.geo-card .geo-sub { font-size: 14px; opacity: 0.85; line-height: 1.4; }
+.geo-card .geo-city {
+    font-size: 22px; font-weight: 700; margin-top: 6px;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+}
+
+/* Спиннер */
+.spinner {
+    width: 48px; height: 48px;
+    border: 4px solid rgba(255,255,255,0.25);
+    border-top-color: #fff;
+    border-radius: 50%;
+    margin: 0 auto 20px;
+    animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Успех */
+.success-check {
+    width: 64px; height: 64px; margin: 0 auto 16px;
+    border-radius: 50%;
+    background: #2ecc71;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+    animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 8px 24px rgba(46,204,113,0.5);
+}
+@keyframes pop {
+    0% { transform: scale(0); }
+    100% { transform: scale(1); }
+}
+
+@media (max-width: 480px) {
+    .temp { font-size: 56px; }
+    .current-top h1 { font-size: 22px; }
+    #currentIcon { width: 70px; height: 70px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+    <header class="search-bar">
+        <input type="text" id="cityInput" placeholder="Введите город..." autocomplete="off">
+        <button id="searchBtn" title="Найти">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+        </button>
+        <button id="geoBtn" title="Моё местоположение">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 8a4 4 0 1 0 4 4 4 4 0 0 0-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 7-7 7 7 0 0 1-7 7z"/></svg>
+        </button>
+        <button id="unitBtn" title="Переключить °C/°F">°C</button>
+    </header>
+
+    <main id="current" class="current-card hidden">
+        <div class="current-top">
+            <div>
+                <h1 id="cityName">—</h1>
+                <p id="dateNow" class="date"></p>
+            </div>
+            <img id="currentIcon" src="" alt="">
+        </div>
+        <div class="current-main">
+            <div class="temp" id="currentTemp">—°</div>
+            <div class="details">
+                <p id="currentDesc">—</p>
+                <p>Ощущается: <span id="feelsLike">—</span></p>
+                <p>Влажность: <span id="humidity">—</span></p>
+                <p>Ветер: <span id="wind">—</span></p>
+            </div>
+        </div>
+        <div class="extra">
+            <span id="sunrise">🌅 —</span>
+            <span id="sunset">🌇 —</span>
+            <span id="pressure">📊 —</span>
+        </div>
+    </main>
+
+    <section id="forecast" class="forecast hidden">
+        <h2>Прогноз на 5 дней</h2>
+        <div class="forecast-grid" id="forecastGrid"></div>
+    </section>
+
+    <div id="error" class="error hidden"></div>
+</div>
+
+<!-- Оверлей геолокации -->
+<div id="geoOverlay" class="geo-overlay">
+    <div class="geo-card">
+        <div id="geoLoading">
+            <div class="spinner"></div>
+            <div class="geo-title">Определяем местоположение…</div>
+            <div class="geo-sub">Разреши доступ к геолокации в браузере</div>
+        </div>
+        <div id="geoSuccess" class="hidden">
+            <div class="success-check">✓</div>
+            <div class="geo-title">Местоположение найдено!</div>
+            <div class="geo-city" id="geoCityName">—</div>
+            <div class="geo-sub" style="margin-top:8px;">Загружаем погоду…</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
+
+const state = {
+    units: 'metric',
+    unitSymbol: '°C',
+    windSymbol: 'м/с',
+    currentCity: 'Minsk',
+    coords: null,
+};
+
+const $ = (id) => document.getElementById(id);
+const cityInput    = $('cityInput');
+const searchBtn    = $('searchBtn');
+const geoBtn       = $('geoBtn');
+const unitBtn      = $('unitBtn');
+const currentCard  = $('current');
+const forecastSec  = $('forecast');
+const forecastGrid = $('forecastGrid');
+const errorBox     = $('error');
+
+// Гео-оверлей
+const geoOverlay   = $('geoOverlay');
+const geoLoading   = $('geoLoading');
+const geoSuccess   = $('geoSuccess');
+const geoCityName  = $('geoCityName');
+
+function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove('hidden');
+    setTimeout(() => errorBox.classList.add('hidden'), 4000);
+}
+function setLoading(loading) {
+    currentCard.classList.toggle('loading', loading);
+}
+function formatDate(ts, opts) {
+    return new Date(ts * 1000).toLocaleDateString('ru-RU', opts);
+}
+function formatTime(ts) {
+    return new Date(ts * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+function setBackground(weatherMain, isDay) {
+    document.body.className = '';
+    if (!isDay) { document.body.classList.add('night'); return; }
+    const key = weatherMain.toLowerCase();
+    if (key.includes('clear')) document.body.classList.add('clear');
+    else if (key.includes('cloud')) document.body.classList.add('clouds');
+    else if (key.includes('rain') || key.includes('drizzle') || key.includes('thunder')) document.body.classList.add('rain');
+    else if (key.includes('snow')) document.body.classList.add('snow');
+}
+
+// --- Оверлей ---
+function showGeoLoading() {
+    geoLoading.classList.remove('hidden');
+    geoSuccess.classList.add('hidden');
+    geoOverlay.classList.add('active');
+}
+function showGeoSuccess(cityName) {
+    geoLoading.classList.add('hidden');
+    geoSuccess.classList.remove('hidden');
+    geoCityName.textContent = cityName;
+}
+function hideGeoOverlay() {
+    geoOverlay.classList.remove('active');
+}
+
+async function fetchCurrentByCity(city) {
+    const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=${state.units}&lang=ru`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Город не найден');
+    return r.json();
+}
+async function fetchCurrentByCoords(lat, lon) {
+    const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=${state.units}&lang=ru`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Не удалось получить погоду');
+    return r.json();
+}
+async function fetchForecastByCoords(lat, lon) {
+    const url = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=${state.units}&lang=ru`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Не удалось получить прогноз');
+    return r.json();
+}
+
+function renderCurrent(data) {
+    const { name, main, weather, wind, sys, dt } = data;
+    const w = weather[0];
+    const isDay = w.icon.endsWith('d');
+    setBackground(w.main, isDay);
+
+    $('cityName').textContent = name;
+    $('dateNow').textContent = formatDate(dt, { weekday: 'long', day: 'numeric', month: 'long' });
+    $('currentIcon').src = `https://openweathermap.org/img/wn/${w.icon}@4x.png`;
+    $('currentIcon').alt = w.description;
+    $('currentTemp').textContent = `${Math.round(main.temp)}${state.unitSymbol}`;
+    $('currentDesc').textContent = w.description;
+    $('feelsLike').textContent = `${Math.round(main.feels_like)}${state.unitSymbol}`;
+    $('humidity').textContent = `${main.humidity}%`;
+    $('wind').textContent = `${wind.speed} ${state.windSymbol}`;
+    $('sunrise').textContent = `🌅 ${formatTime(sys.sunrise)}`;
+    $('sunset').textContent  = `🌇 ${formatTime(sys.sunset)}`;
+    $('pressure').textContent = `📊 ${Math.round(main.pressure * 0.75006)} мм рт. ст.`;
+
+    currentCard.classList.remove('hidden');
+    state.coords = { lat: data.coord.lat, lon: data.coord.lon };
+}
+
+function renderForecast(data) {
+    const byDay = {};
+    data.list.forEach(item => {
+        const d = new Date(item.dt * 1000);
+        const key = d.toISOString().slice(0, 10);
+        const hour = d.getHours();
+        if (!byDay[key] || Math.abs(hour - 12) < Math.abs(byDay[key].hour - 12)) {
+            byDay[key] = { ...item, hour };
+        }
+    });
+
+    const days = Object.values(byDay).slice(0, 5);
+    forecastGrid.innerHTML = '';
+    days.forEach(d => {
+        const date = new Date(d.dt * 1000);
+        const dayName = date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+        const icon = d.weather[0].icon;
+        const tempMax = Math.round(d.main.temp_max);
+        const tempMin = Math.round(d.main.temp_min);
+        const el = document.createElement('div');
+        el.className = 'forecast-day';
+        el.innerHTML = `
+            <div class="day-name">${dayName}</div>
+            <img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="${d.weather[0].description}">
+            <div class="day-temp">${tempMax}° <span>${tempMin}°</span></div>
+        `;
+        forecastGrid.appendChild(el);
+    });
+    forecastSec.classList.remove('hidden');
+}
+
+async function loadWeather() {
+    setLoading(true);
+    errorBox.classList.add('hidden');
+    try {
+        let current;
+        if (state.coords) {
+            current = await fetchCurrentByCoords(state.coords.lat, state.coords.lon);
+        } else {
+            current = await fetchCurrentByCity(state.currentCity);
+        }
+        renderCurrent(current);
+        const { lat, lon } = current.coord;
+        const forecast = await fetchForecastByCoords(lat, lon);
+        renderForecast(forecast);
+    } catch (err) {
+        showError(err.message);
+    } finally {
+        setLoading(false);
+    }
+}
+
+searchBtn.addEventListener('click', () => {
+    const city = cityInput.value.trim();
+    if (!city) return;
+    state.currentCity = city;
+    state.coords = null;
+    cityInput.value = '';
+    loadWeather();
+});
+cityInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') searchBtn.click();
+});
+
+geoBtn.addEventListener('click', () => {
+    if (!navigator.geolocation) { showError('Геолокация не поддерживается'); return; }
+
+    showGeoLoading();
+
+    navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+            state.coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+
+            // Сначала получаем данные, чтобы показать название города
+            try {
+                const current = await fetchCurrentByCoords(state.coords.lat, state.coords.lon);
+                const cityName = `${current.name}${current.sys?.country ? ', ' + current.sys.country : ''}`;
+                showGeoSuccess(cityName);
+                renderCurrent(current);
+
+                const forecast = await fetchForecastByCoords(current.coord.lat, current.coord.lon);
+                renderForecast(forecast);
+
+                // Держим экран успеха 1.5 с и закрываем
+                setTimeout(() => hideGeoOverlay(), 1500);
+            } catch (err) {
+                hideGeoOverlay();
+                showError(err.message);
+            }
+        },
+        (err) => {
+            hideGeoOverlay();
+            const msgs = {
+                1: 'Доступ к геолокации запрещён',
+                2: 'Не удалось определить местоположение',
+                3: 'Время ожидания истекло',
+            };
+            showError(msgs[err.code] || 'Ошибка геолокации');
+        }
+    );
+});
+
+unitBtn.addEventListener('click', () => {
+    if (state.units === 'metric') {
+        state.units = 'imperial';
+        state.unitSymbol = '°F';
+        state.windSymbol = 'м/ч';
+        unitBtn.textContent = '°F';
+    } else {
+        state.units = 'metric';
+        state.unitSymbol = '°C';
+        state.windSymbol = 'м/с';
+        unitBtn.textContent = '°C';
+    }
+    loadWeather();
+});
+
+loadWeather();
+</script>
+</body>
+          </html>
