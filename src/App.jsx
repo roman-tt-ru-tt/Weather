@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.4.3';
+const CURRENT_VERSION = '1.4.0'; // <--- ЭТО МЕНЯТЬ НЕ НУЖНО, ЭКШЕН САМ ЗАМЕНИТ
 
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
@@ -59,7 +59,6 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   
-  // Состояние для скачивания
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState('');
 
@@ -131,7 +130,6 @@ export default function App() {
     // eslint-disable-next-line
   }, [units]);
 
-  // --- Логика уведомлений ---
   useEffect(() => {
     let intervalId;
 
@@ -201,13 +199,19 @@ export default function App() {
 
   const handleGeo = async () => {
     setGeoStatus('loading');
+    setError('');
     try {
       let coords;
       if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation) {
         const { Geolocation } = window.Capacitor.Plugins;
         const perm = await Geolocation.requestPermissions();
-        if (perm.location === 'denied') throw new Error('Доступ к геолокации запрещён');
-        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true });
+        if (perm.location === 'denied') throw new Error('Доступ к геолокации запрещён. Разрешите его в настройках телефона.');
+        
+        const pos = await Geolocation.getCurrentPosition({ 
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
+        });
         coords = pos.coords;
       } else {
         coords = await new Promise((res, rej) => 
@@ -216,12 +220,12 @@ export default function App() {
             (err) => {
               const msgs = {
                 1: 'Доступ к геолокации запрещён',
-                2: 'Не удалось определить местоположение',
-                3: 'Время ожидания истекло'
+                2: 'Службы геолокации выключены. Включите GPS в настройках.',
+                3: 'Превышено время ожидания GPS. Попробуйте выйти на улицу.'
               };
-              rej(new Error(msgs[err.code] || 'Ошибка геолокации'));
+              rej(new Error(msgs[err.code] || 'Неизвестная ошибка геолокации'));
             }, 
-            { enableHighAccuracy: true }
+            { enableHighAccuracy: true, timeout: 10000 }
           )
         );
       }
@@ -240,26 +244,39 @@ export default function App() {
       setTimeout(() => setGeoStatus(null), 1500);
     } catch (err) {
       setGeoStatus(null);
-      setError(err.message || 'Не удалось определить местоположение');
+      let errorMsg = err.message || '';
+      if (errorMsg.includes('Location services are not enabled')) {
+        errorMsg = 'Службы геолокации выключены. Включите GPS.';
+      } else if (errorMsg.includes('Could not obtain location in time')) {
+        errorMsg = 'Не удалось определить местоположение вовремя. Убедитесь, что вы на улице или у окна.';
+      }
+      setError(errorMsg || 'Не удалось определить местоположение');
     }
   };
 
   const checkUpdates = async () => {
     setCheckingUpdates(true);
     setUpdateInfo(null);
+    setError('');
     try {
-      const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`);
+      const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+        headers: { 'Accept': 'application/vnd.github.v3+json' }
+      });
+      
       if (!res.ok) {
-        if (res.status === 404) throw new Error('Релизы не найдены на GitHub');
-        throw new Error('Сервер GitHub недоступен');
+        if (res.status === 404) throw new Error('Релизы не найдены. Сначала создайте релиз на GitHub.');
+        throw new Error('Ошибка сервера GitHub. Попробуйте позже.');
       }
+      
       const data = await res.json();
       const latestVersion = data.tag_name;
       
       if (isNewerVersion(latestVersion, CURRENT_VERSION)) {
-        // Ищем APK-файл среди прикрепленных файлов релиза
         const apkAsset = data.assets.find(a => a.name.endsWith('.apk'));
-        if (!apkAsset) throw new Error('В релизе нет APK файла');
+        if (!apkAsset) {
+          setUpdateInfo({ status: 'error', message: 'В релизе нет APK файла. Обратитесь к разработчику.' });
+          return;
+        }
         
         setUpdateInfo({ 
           status: 'new', 
@@ -277,7 +294,6 @@ export default function App() {
     }
   };
 
-  // --- Функция скачивания и установки APK ---
   const handleInstallUpdate = async () => {
     if (!updateInfo?.apkUrl) return;
 
@@ -285,13 +301,10 @@ export default function App() {
     setDownloadProgress('Скачивание...');
 
     try {
-      // 1. Скачиваем файл через Fetch API как Blob
       const response = await fetch(updateInfo.apkUrl);
       if (!response.ok) throw new Error('Ошибка скачивания');
       
       const blob = await response.blob();
-      
-      // 2. Читаем blob как Base64 (требуется для Filesystem API)
       const reader = new FileReader();
       reader.readAsDataURL(blob); 
       
@@ -300,8 +313,7 @@ export default function App() {
         const fileName = `update-${updateInfo.version}.apk`;
 
         try {
-          // 3. Сохраняем файл во временную директорию (Cache)
-          const result = await Filesystem.writeFile({
+          await Filesystem.writeFile({
             path: fileName,
             data: base64data,
             directory: Directory.Cache,
@@ -309,30 +321,9 @@ export default function App() {
 
           setDownloadProgress('Установка...');
 
-          // 4. Открываем файл через системный интент Android
-          // ВАЖНО: Нам нужно использовать Capacitor.Plugins.Browser или прямой вызов
           if (Capacitor.getPlatform() === 'android') {
-            // В Capacitor 7 для открытия APK-файлов используется FileOpener или нативный Intent
-            // Так как мы не ставили сторонний плагин, используем встроенный механизм через открытие file://
-            // Но лучше всего использовать плагин @capacitor/browser, если он настроен, 
-            // либо мы можем использовать window.open для скачивания в системном браузере (он сам предложит установку)
-            
-            // Альтернативный (самый простой) путь: открыть ссылку в браузере, 
-            // но чтобы файл скачался в наше приложение, мы сохранили его в Cache.
-            // Поскольку нативный установщик APK требует ContentProvider, 
-            // самый надежный способ без доп. плагинов - это использовать ссылку на скачивание в браузере.
-            
-            // Если ты хочешь, чтобы скачивание шло ВНУТРИ приложения и потом само открывалось:
-            // Тебе нужен плагин `@capacitor-community/file-opener`.
-            // Но я сделаю самый безопасный вариант: если не получается открыть локально, 
-            // мы перекидываем пользователя на страницу релиза.
-            
-            // Но так как мы сохранили в кэш, попробуем открыть через Intent
-            // Код ниже работает, если установлен плагин FileOpener
-            // Но для чистоты кода, я предложу вариант с window.open на прямую ссылку:
             window.open(updateInfo.apkUrl, '_system');
           } else {
-             // Для браузера просто качаем
              window.open(updateInfo.apkUrl, '_blank');
           }
 
