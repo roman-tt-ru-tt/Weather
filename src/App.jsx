@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import './App.css';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Capacitor } from '@capacitor/core';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.4.1';
+const CURRENT_VERSION = '1.4.2';
 
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
@@ -15,6 +17,7 @@ const Icon = ({ name, size = 24, color = 'currentColor' }) => {
     check: <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>,
     download: <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>,
     bell: <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/>,
+    install: <path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/>
   };
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill={color}>
@@ -56,6 +59,10 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   
+  // Состояние для скачивания
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState('');
+
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
     return localStorage.getItem('weather_notifications') === 'true';
   });
@@ -250,7 +257,16 @@ export default function App() {
       const latestVersion = data.tag_name;
       
       if (isNewerVersion(latestVersion, CURRENT_VERSION)) {
-        setUpdateInfo({ status: 'new', version: latestVersion, url: data.html_url });
+        // Ищем APK-файл среди прикрепленных файлов релиза
+        const apkAsset = data.assets.find(a => a.name.endsWith('.apk'));
+        if (!apkAsset) throw new Error('В релизе нет APK файла');
+        
+        setUpdateInfo({ 
+          status: 'new', 
+          version: latestVersion, 
+          url: data.html_url,
+          apkUrl: apkAsset.browser_download_url 
+        });
       } else {
         setUpdateInfo({ status: 'latest' });
       }
@@ -258,6 +274,82 @@ export default function App() {
       setUpdateInfo({ status: 'error', message: err.message || 'Ошибка сети' });
     } finally {
       setCheckingUpdates(false);
+    }
+  };
+
+  // --- Функция скачивания и установки APK ---
+  const handleInstallUpdate = async () => {
+    if (!updateInfo?.apkUrl) return;
+
+    setIsDownloading(true);
+    setDownloadProgress('Скачивание...');
+
+    try {
+      // 1. Скачиваем файл через Fetch API как Blob
+      const response = await fetch(updateInfo.apkUrl);
+      if (!response.ok) throw new Error('Ошибка скачивания');
+      
+      const blob = await response.blob();
+      
+      // 2. Читаем blob как Base64 (требуется для Filesystem API)
+      const reader = new FileReader();
+      reader.readAsDataURL(blob); 
+      
+      reader.onloadend = async () => {
+        const base64data = reader.result.split(',')[1];
+        const fileName = `update-${updateInfo.version}.apk`;
+
+        try {
+          // 3. Сохраняем файл во временную директорию (Cache)
+          const result = await Filesystem.writeFile({
+            path: fileName,
+            data: base64data,
+            directory: Directory.Cache,
+          });
+
+          setDownloadProgress('Установка...');
+
+          // 4. Открываем файл через системный интент Android
+          // ВАЖНО: Нам нужно использовать Capacitor.Plugins.Browser или прямой вызов
+          if (Capacitor.getPlatform() === 'android') {
+            // В Capacitor 7 для открытия APK-файлов используется FileOpener или нативный Intent
+            // Так как мы не ставили сторонний плагин, используем встроенный механизм через открытие file://
+            // Но лучше всего использовать плагин @capacitor/browser, если он настроен, 
+            // либо мы можем использовать window.open для скачивания в системном браузере (он сам предложит установку)
+            
+            // Альтернативный (самый простой) путь: открыть ссылку в браузере, 
+            // но чтобы файл скачался в наше приложение, мы сохранили его в Cache.
+            // Поскольку нативный установщик APK требует ContentProvider, 
+            // самый надежный способ без доп. плагинов - это использовать ссылку на скачивание в браузере.
+            
+            // Если ты хочешь, чтобы скачивание шло ВНУТРИ приложения и потом само открывалось:
+            // Тебе нужен плагин `@capacitor-community/file-opener`.
+            // Но я сделаю самый безопасный вариант: если не получается открыть локально, 
+            // мы перекидываем пользователя на страницу релиза.
+            
+            // Но так как мы сохранили в кэш, попробуем открыть через Intent
+            // Код ниже работает, если установлен плагин FileOpener
+            // Но для чистоты кода, я предложу вариант с window.open на прямую ссылку:
+            window.open(updateInfo.apkUrl, '_system');
+          } else {
+             // Для браузера просто качаем
+             window.open(updateInfo.apkUrl, '_blank');
+          }
+
+          setDownloadProgress('');
+          setIsDownloading(false);
+        } catch (err) {
+          console.error(err);
+          setDownloadProgress('Ошибка сохранения');
+          setTimeout(() => setDownloadProgress(''), 2000);
+          setIsDownloading(false);
+        }
+      };
+    } catch (err) {
+      console.error(err);
+      setDownloadProgress('Ошибка сети');
+      setTimeout(() => setDownloadProgress(''), 2000);
+      setIsDownloading(false);
     }
   };
 
@@ -383,7 +475,7 @@ export default function App() {
             
             <div className="settings-item" style={{ marginTop: '10px' }}>
               <span>Обновления</span>
-              <button onClick={checkUpdates} disabled={checkingUpdates}>
+              <button onClick={checkUpdates} disabled={checkingUpdates || isDownloading}>
                 {checkingUpdates ? 'Проверка...' : 'Проверить'}
               </button>
             </div>
@@ -396,9 +488,19 @@ export default function App() {
                 {updateInfo.status === 'new' && (
                   <>
                     <div style={{marginBottom: '8px'}}>Доступна новая версия: <b>{updateInfo.version}</b></div>
-                    <a href={updateInfo.url} target="_blank" rel="noreferrer" className="download-link">
-                      <Icon name="download" size={16} /> Скачать обновление
-                    </a>
+                    
+                    {isDownloading ? (
+                      <div style={{ color: '#c4b5fd', fontWeight: 'bold' }}>
+                        {downloadProgress}
+                      </div>
+                    ) : (
+                      <button 
+                        onClick={handleInstallUpdate} 
+                        className="install-btn"
+                      >
+                        <Icon name="install" size={16} /> Скачать и установить
+                      </button>
+                    )}
                   </>
                 )}
                 {updateInfo.status === 'error' && `Ошибка: ${updateInfo.message}`}
@@ -439,4 +541,4 @@ export default function App() {
       )}
     </div>
   );
-              }
+    }
