@@ -1,7 +1,7 @@
 {
   "appId": "com.example.weather",
   "appName": "Погода",
-  "webDir": ".",
+  "webDir": "www",
   "server": {
     "androidScheme": "https"
   }
