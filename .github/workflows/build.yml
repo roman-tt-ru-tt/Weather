@@ -4,64 +4,16 @@ on:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 jobs:
-  # Джоб для автоматического создания тега при смене версии в package.json
-  auto-tag:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      new_tag: ${{ steps.tag_check.outputs.new_tag }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-
-      - name: Check for version change
-        id: tag_check
-        run: |
-          # Получаем текущую версию
-          CURRENT_VERSION=$(node -p "require('./package.json').version")
-          # Получаем версию из предыдущего коммита
-          git checkout HEAD^ -- package.json 2>/dev/null || true
-          PREVIOUS_VERSION=$(node -p "require('./package.json').version" 2>/dev/null || echo "0.0.0")
-          git checkout HEAD -- package.json
-          
-          echo "Current: $CURRENT_VERSION, Previous: $PREVIOUS_VERSION"
-          
-          if [ "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]; then
-            echo "Version changed! Creating tag v$CURRENT_VERSION"
-            echo "new_tag=v$CURRENT_VERSION" >> $GITHUB_OUTPUT
-            git config user.name "github-actions"
-            git config user.email "actions@github.com"
-            git tag "v$CURRENT_VERSION"
-            git push origin "v$CURRENT_VERSION"
-          else
-            echo "Version unchanged, skipping tag creation"
-            echo "new_tag=" >> $GITHUB_OUTPUT
-          fi
-
-  # Джоб для сборки APK (запускается либо по тегу, либо вручную)
   build:
-    needs: auto-tag
-    if: |
-      always() && 
-      (github.ref_type == 'tag' || 
-       needs.auto-tag.outputs.new_tag != '' || 
-       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -73,6 +25,35 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      # --- АВТОМАТИЧЕСКАЯ СИНХРОНИЗАЦИЯ ВЕРСИИ ---
+      - name: Sync Version from Capacitor Config
+        id: get_version
+        run: |
+          VERSION=$(node -p "require('./capacitor.config.json').android.versionName")
+          CODE=$(node -p "require('./capacitor.config.json').android.versionCode")
+          echo "Version: $VERSION, Code: $CODE"
+          
+          # Обновляем package.json
+          node -e "const fs=require('fs');const p=require('./package.json');p.version='$VERSION';fs.writeFileSync('./package.json',JSON.stringify(p,null,2));"
+          
+          # Обновляем App.jsx
+          sed -i "s/const CURRENT_VERSION = '.*';/const CURRENT_VERSION = '$VERSION';/g" src/App.jsx
+          
+          # Сохраняем в аутпут для тегов
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Check if tag exists and create if needed
+        id: tag_check
+        run: |
+          VERSION="${{ steps.get_version.outputs.VERSION }}"
+          if git ls-remote --tags origin | grep -q "refs/tags/v$VERSION"; then
+            echo "Tag v$VERSION already exists, skipping release."
+            echo "SKIP_RELEASE=true" >> $GITHUB_OUTPUT
+          else
+            echo "Tag v$VERSION is new."
+            echo "SKIP_RELEASE=false" >> $GITHUB_OUTPUT
+          fi
 
       - name: Install dependencies
         run: npm install
@@ -112,29 +93,19 @@ jobs:
             -Pandroid.injected.signing.key.alias=$KEY_ALIAS \
             -Pandroid.injected.signing.key.password=$KEY_PASSWORD
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: weather-app-release
           path: android/app/build/outputs/apk/release/app-release.apk
 
-      - name: Get version
-        id: get_version
-        run: |
-          if [ "${{ github.ref_type }}" == "tag" ]; then
-            echo "version=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-          elif [ -n "${{ needs.auto-tag.outputs.new_tag }}" ]; then
-            echo "version=${{ needs.auto-tag.outputs.new_tag }}" >> $GITHUB_OUTPUT
-          else
-            echo "version=v$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
-          fi
-
       - name: Create Release
+        if: steps.tag_check.outputs.SKIP_RELEASE == 'false'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.get_version.outputs.version }}
+          tag_name: v${{ steps.get_version.outputs.VERSION }}
           files: android/app/build/outputs/apk/release/app-release.apk
-          name: Release ${{ steps.get_version.outputs.version }}
+          name: Release v${{ steps.get_version.outputs.VERSION }}
           draft: false
           prerelease: false
         env:
