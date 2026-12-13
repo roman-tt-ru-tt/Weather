@@ -4,7 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.4.0';
+const CURRENT_VERSION = '1.4.1';
 
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
@@ -60,7 +60,6 @@ export default function App() {
     return localStorage.getItem('weather_notifications') === 'true';
   });
   
-  // Новая настройка: оставлять уведомление при закрытии
   const [keepNotification, setKeepNotification] = useState(() => {
     return localStorage.getItem('weather_keep_notification') === 'true';
   });
@@ -134,7 +133,6 @@ export default function App() {
       
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== 'granted') {
-        // Пробуем запросить ещё раз
         const req = await LocalNotifications.requestPermissions();
         if (req.display !== 'granted') return;
       }
@@ -142,19 +140,15 @@ export default function App() {
       const w = lastWeatherRef.current;
       const temp = Math.round(w.main.temp);
       const desc = w.weather[0].description;
+      const timeString = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
-      // Сначала отменяем старое уведомление с тем же id
       await LocalNotifications.cancel({ notifications: [{ id: 1 }] });
-
-      // Создаём новое
       await LocalNotifications.schedule({
         notifications: [
           {
             title: `Погода в ${w.name}: ${temp}°C`,
-            body: `${desc.charAt(0).toUpperCase() + desc.slice(1)}. Ощущается как ${Math.round(w.main.feels_like)}°C`,
+            body: `${desc.charAt(0).toUpperCase() + desc.slice(1)}. Ощущается как ${Math.round(w.main.feels_like)}°C\n🕒 Обновлено в ${timeString}`,
             id: 1,
-            // ongoing: true делает уведомление постоянным (не смахивается)
-            // autoCancel: false оставляет его после закрытия приложения
             ongoing: keepNotification,
             autoCancel: !keepNotification,
           }
@@ -370,7 +364,6 @@ export default function App() {
               </label>
             </div>
 
-            {/* Новая настройка */}
             <div className="settings-item" style={{ marginTop: '10px' }}>
               <span>Не выгружать при закрытии</span>
               <label className="switch">
@@ -446,4 +439,4 @@ export default function App() {
       )}
     </div>
   );
-          }
+              }
