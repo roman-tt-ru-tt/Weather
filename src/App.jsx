@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.4.2';
+const CURRENT_VERSION = '1.4.3';
 
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
