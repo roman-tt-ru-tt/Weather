@@ -72,7 +72,6 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 .forecast-day .day-temp { font-size: 18px; font-weight: 600; color: #fff; }
 .forecast-day .day-temp span { font-size: 13px; opacity: 0.6; font-weight: 400; }
 
-/* Настройки и переключатель */
 .settings-item {
   display: flex; justify-content: space-between; align-items: center;
   background: rgba(139, 92, 246, 0.15); padding: 14px 16px; border-radius: 12px;
