@@ -56,9 +56,13 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   
-  // Настройки уведомлений
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
     return localStorage.getItem('weather_notifications') === 'true';
+  });
+  
+  // Новая настройка: оставлять уведомление при закрытии
+  const [keepNotification, setKeepNotification] = useState(() => {
+    return localStorage.getItem('weather_keep_notification') === 'true';
   });
   
   const lastWeatherRef = useRef(null);
@@ -121,56 +125,58 @@ export default function App() {
     // eslint-disable-next-line
   }, [units]);
 
-  // --- Логика фонового обновления уведомлений ---
+  // --- Логика уведомлений ---
   useEffect(() => {
     let intervalId;
 
     const updateNotification = async () => {
       if (!lastWeatherRef.current) return;
       
-      // Проверяем доступ (на случай, если разрешение отозвали)
       const perm = await LocalNotifications.checkPermissions();
-      if (perm.display !== 'granted') return;
+      if (perm.display !== 'granted') {
+        // Пробуем запросить ещё раз
+        const req = await LocalNotifications.requestPermissions();
+        if (req.display !== 'granted') return;
+      }
 
       const w = lastWeatherRef.current;
       const temp = Math.round(w.main.temp);
       const desc = w.weather[0].description;
 
-      // Обновляем существующее уведомление (id: 1)
+      // Сначала отменяем старое уведомление с тем же id
+      await LocalNotifications.cancel({ notifications: [{ id: 1 }] });
+
+      // Создаём новое
       await LocalNotifications.schedule({
         notifications: [
           {
             title: `Погода в ${w.name}: ${temp}°C`,
             body: `${desc.charAt(0).toUpperCase() + desc.slice(1)}. Ощущается как ${Math.round(w.main.feels_like)}°C`,
             id: 1,
-            schedule: { every: 'minute', count: 1 }, 
-            smallIcon: "ic_stat_icon_config_sample",
-            iconColor: "#8b5cf6"
+            // ongoing: true делает уведомление постоянным (не смахивается)
+            // autoCancel: false оставляет его после закрытия приложения
+            ongoing: keepNotification,
+            autoCancel: !keepNotification,
           }
         ]
       });
     };
 
     if (notificationsEnabled) {
-      // 1. Сразу проверяем разрешения и показываем уведомление
       LocalNotifications.requestPermissions().then(perm => {
         if (perm.display === 'granted') {
           updateNotification();
-          // 2. Запускаем интервал: каждые 15 минут * 60 секунд * 1000 мс
           intervalId = setInterval(() => {
-            // Пытаемся обновить погоду в фоне, если получится — обновляем уведомление
             fetchWeather(savedLocation, true).then(() => {
               updateNotification();
             });
           }, 15 * 60 * 1000);
         } else {
-          // Если отказали в доступе, выключаем тумблер
           setNotificationsEnabled(false);
           localStorage.setItem('weather_notifications', 'false');
         }
       });
     } else {
-      // Если выключено — стираем уведомление
       LocalNotifications.cancel({ notifications: [{ id: 1 }] });
     }
 
@@ -178,12 +184,18 @@ export default function App() {
       if (intervalId) clearInterval(intervalId);
     };
     // eslint-disable-next-line
-  }, [notificationsEnabled, savedLocation]);
+  }, [notificationsEnabled, keepNotification, savedLocation]);
 
   const handleNotificationToggle = () => {
     const newVal = !notificationsEnabled;
     setNotificationsEnabled(newVal);
     localStorage.setItem('weather_notifications', newVal.toString());
+  };
+
+  const handleKeepNotificationToggle = () => {
+    const newVal = !keepNotification;
+    setKeepNotification(newVal);
+    localStorage.setItem('weather_keep_notification', newVal.toString());
   };
 
   const handleGeo = async () => {
@@ -343,7 +355,6 @@ export default function App() {
           <div className="settings-card">
             <h2>Настройки</h2>
             
-            {/* Тумблер уведомлений */}
             <div className="settings-item">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Icon name="bell" size={20} color="#c4b5fd" />
@@ -354,6 +365,20 @@ export default function App() {
                   type="checkbox" 
                   checked={notificationsEnabled} 
                   onChange={handleNotificationToggle} 
+                />
+                <span className="slider round"></span>
+              </label>
+            </div>
+
+            {/* Новая настройка */}
+            <div className="settings-item" style={{ marginTop: '10px' }}>
+              <span>Не выгружать при закрытии</span>
+              <label className="switch">
+                <input 
+                  type="checkbox" 
+                  checked={keepNotification} 
+                  onChange={handleKeepNotificationToggle} 
+                  disabled={!notificationsEnabled}
                 />
                 <span className="slider round"></span>
               </label>
@@ -421,4 +446,4 @@ export default function App() {
       )}
     </div>
   );
-      }
+          }
