@@ -3,9 +3,25 @@ import './App.css';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.3.0'; // Версия текущего приложения
+const CURRENT_VERSION = '1.3.0';
 
-// Функция для сравнения версий (возвращает true, если newV > currentV)
+// Иконки в фиолетовом стиле
+const Icon = ({ name, size = 24, color = 'currentColor' }) => {
+  const icons = {
+    search: <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>,
+    geo: <path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/>,
+    weather: <path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/>,
+    settings: <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>,
+    check: <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>,
+    download: <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>,
+  };
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill={color}>
+      {icons[name]}
+    </svg>
+  );
+};
+
 const isNewerVersion = (newV, currentV) => {
   const n = newV.replace('v', '').split('.').map(Number);
   const c = currentV.replace('v', '').split('.').map(Number);
@@ -15,7 +31,7 @@ const isNewerVersion = (newV, currentV) => {
     if (num1 > num2) return true;
     if (num1 < num2) return false;
   }
-  return false; // Версии равны
+  return false;
 };
 
 export default function App() {
@@ -25,13 +41,17 @@ export default function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [units, setUnits] = useState('metric');
-  const [currentCity, setCurrentCity] = useState(localStorage.getItem('weather_city') || 'Minsk');
-  const [geoStatus, setGeoStatus] = useState(null); // null | 'loading' | 'success'
+  
+  // Инициализация города из localStorage
+  const [currentCity, setCurrentCity] = useState(() => {
+    return localStorage.getItem('weather_city') || 'Minsk';
+  });
+  
+  const [geoStatus, setGeoStatus] = useState(null);
   const [geoCity, setGeoCity] = useState('');
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
 
-  // Загрузка погоды
   const fetchWeather = async (city = null, lat = null, lon = null) => {
     setLoading(true);
     setError('');
@@ -50,6 +70,8 @@ export default function App() {
       const currData = await currRes.json();
       
       setWeather(currData);
+      
+      // Сохраняем город, если он был найден через поиск
       if (!lat && !lon) {
         localStorage.setItem('weather_city', currData.name);
         setCurrentCity(currData.name);
@@ -59,7 +81,6 @@ export default function App() {
       const foreData = await foreRes.json();
       setForecast(foreData);
 
-      // Установка фона
       const isDay = currData.weather[0].icon.endsWith('d');
       const main = currData.weather[0].main.toLowerCase();
       document.body.className = '';
@@ -76,11 +97,12 @@ export default function App() {
     }
   };
 
+  // Загружаем погоду при старте
   useEffect(() => {
     fetchWeather(currentCity);
+    // eslint-disable-next-line
   }, [units]);
 
-  // Геолокация
   const handleGeo = async () => {
     setGeoStatus('loading');
     try {
@@ -109,7 +131,6 @@ export default function App() {
     }
   };
 
-  // Проверка обновлений
   const checkUpdates = async () => {
     setCheckingUpdates(true);
     setUpdateInfo(null);
@@ -156,7 +177,9 @@ export default function App() {
               placeholder="Введите город..." 
               onKeyDown={(e) => { if (e.key === 'Enter') { setCurrentCity(e.target.value); fetchWeather(e.target.value); e.target.value = ''; }}}
             />
-            <button onClick={handleGeo}>📍</button>
+            <button onClick={handleGeo} title="Моё местоположение">
+              <Icon name="geo" size={20} />
+            </button>
             <button onClick={() => setUnits(u => u === 'metric' ? 'imperial' : 'metric')}>
               {units === 'metric' ? '°C' : '°F'}
             </button>
@@ -222,10 +245,16 @@ export default function App() {
             </div>
             {updateInfo && (
               <div className={`update-status ${updateInfo.status}`}>
-                {updateInfo.status === 'latest' && 'У вас последняя версия ✓'}
+                {updateInfo.status === 'latest' && (
+                  <><Icon name="check" size={16} color="#4ade80" /> У вас последняя версия</>
+                )}
                 {updateInfo.status === 'new' && (
-                  <>Доступна новая версия: <b>{updateInfo.version}</b><br/>
-                  <a href={updateInfo.url} target="_blank" rel="noreferrer">Скачать</a></>
+                  <>
+                    <div style={{marginBottom: '8px'}}>Доступна новая версия: <b>{updateInfo.version}</b></div>
+                    <a href={updateInfo.url} target="_blank" rel="noreferrer" className="download-link">
+                      <Icon name="download" size={16} /> Скачать обновление
+                    </a>
+                  </>
                 )}
                 {updateInfo.status === 'error' && `Ошибка: ${updateInfo.message}`}
               </div>
@@ -236,10 +265,12 @@ export default function App() {
 
       <nav className="bottom-nav">
         <div className={`nav-item ${screen === 'weather' ? 'active' : ''}`} onClick={() => setScreen('weather')}>
-          <span>☀️ Погода</span>
+          <Icon name="weather" size={24} />
+          <span>Погода</span>
         </div>
         <div className={`nav-item ${screen === 'settings' ? 'active' : ''}`} onClick={() => setScreen('settings')}>
-          <span>⚙️ Настройки</span>
+          <Icon name="settings" size={24} />
+          <span>Настройки</span>
         </div>
       </nav>
 
@@ -253,7 +284,7 @@ export default function App() {
               </>
             ) : (
               <>
-                <div className="success-check">✓</div>
+                <div className="success-check"><Icon name="check" size={32} color="#fff" /></div>
                 <div className="geo-title">Найдено!</div>
                 <div className="geo-city">{geoCity}</div>
               </>
@@ -263,4 +294,4 @@ export default function App() {
       )}
     </div>
   );
-    }
+      }
