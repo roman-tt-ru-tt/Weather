@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import './App.css';
+import { LocalNotifications } from '@capacitor/local-notifications';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.3.0';
+const CURRENT_VERSION = '1.4.0';
 
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
@@ -13,6 +14,7 @@ const Icon = ({ name, size = 24, color = 'currentColor' }) => {
     settings: <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>,
     check: <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>,
     download: <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>,
+    bell: <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/>,
   };
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill={color}>
@@ -41,7 +43,6 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [units, setUnits] = useState('metric');
   
-  // Восстанавливаем сохраненные координаты или город
   const [savedLocation, setSavedLocation] = useState(() => {
     const saved = localStorage.getItem('weather_location');
     if (saved) {
@@ -54,10 +55,18 @@ export default function App() {
   const [geoCity, setGeoCity] = useState('');
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
+  
+  // Настройки уведомлений
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
+    return localStorage.getItem('weather_notifications') === 'true';
+  });
+  
+  const lastWeatherRef = useRef(null);
 
-  const fetchWeather = async (location) => {
-    setLoading(true);
-    setError('');
+  const fetchWeather = async (location, isBackground = false) => {
+    if (!isBackground) setLoading(true);
+    if (!isBackground) setError('');
+    
     try {
       const unit = units === 'metric' ? 'metric' : 'imperial';
       let currentUrl = '';
@@ -70,24 +79,26 @@ export default function App() {
 
       const currRes = await fetch(currentUrl);
       if (!currRes.ok) {
-        if (currRes.status === 404) throw new Error('Город не найден. Проверьте название.');
+        if (currRes.status === 404) throw new Error('Город не найден.');
         if (currRes.status === 401) throw new Error('Ошибка ключа API.');
         throw new Error('Не удалось загрузить погоду.');
       }
       const currData = await currRes.json();
       
       setWeather(currData);
+      lastWeatherRef.current = currData;
 
-      // Сохраняем локацию в localStorage в зависимости от того, как искали
       if (location.type === 'city') {
         const newLoc = { type: 'city', value: currData.name };
         localStorage.setItem('weather_location', JSON.stringify(newLoc));
         setSavedLocation(newLoc);
       }
 
-      const foreRes = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${currData.coord.lat}&lon=${currData.coord.lon}&appid=${API_KEY}&units=${unit}&lang=ru`);
-      const foreData = await foreRes.json();
-      setForecast(foreData);
+      if (!isBackground) {
+        const foreRes = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${currData.coord.lat}&lon=${currData.coord.lon}&appid=${API_KEY}&units=${unit}&lang=ru`);
+        const foreData = await foreRes.json();
+        setForecast(foreData);
+      }
 
       const isDay = currData.weather[0].icon.endsWith('d');
       const main = currData.weather[0].main.toLowerCase();
@@ -99,9 +110,9 @@ export default function App() {
       else if (main.includes('snow')) document.body.classList.add('snow');
 
     } catch (err) {
-      setError(err.message);
+      if (!isBackground) setError(err.message);
     } finally {
-      setLoading(false);
+      if (!isBackground) setLoading(false);
     }
   };
 
@@ -109,6 +120,71 @@ export default function App() {
     fetchWeather(savedLocation);
     // eslint-disable-next-line
   }, [units]);
+
+  // --- Логика фонового обновления уведомлений ---
+  useEffect(() => {
+    let intervalId;
+
+    const updateNotification = async () => {
+      if (!lastWeatherRef.current) return;
+      
+      // Проверяем доступ (на случай, если разрешение отозвали)
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') return;
+
+      const w = lastWeatherRef.current;
+      const temp = Math.round(w.main.temp);
+      const desc = w.weather[0].description;
+
+      // Обновляем существующее уведомление (id: 1)
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            title: `Погода в ${w.name}: ${temp}°C`,
+            body: `${desc.charAt(0).toUpperCase() + desc.slice(1)}. Ощущается как ${Math.round(w.main.feels_like)}°C`,
+            id: 1,
+            schedule: { every: 'minute', count: 1 }, 
+            smallIcon: "ic_stat_icon_config_sample",
+            iconColor: "#8b5cf6"
+          }
+        ]
+      });
+    };
+
+    if (notificationsEnabled) {
+      // 1. Сразу проверяем разрешения и показываем уведомление
+      LocalNotifications.requestPermissions().then(perm => {
+        if (perm.display === 'granted') {
+          updateNotification();
+          // 2. Запускаем интервал: каждые 15 минут * 60 секунд * 1000 мс
+          intervalId = setInterval(() => {
+            // Пытаемся обновить погоду в фоне, если получится — обновляем уведомление
+            fetchWeather(savedLocation, true).then(() => {
+              updateNotification();
+            });
+          }, 15 * 60 * 1000);
+        } else {
+          // Если отказали в доступе, выключаем тумблер
+          setNotificationsEnabled(false);
+          localStorage.setItem('weather_notifications', 'false');
+        }
+      });
+    } else {
+      // Если выключено — стираем уведомление
+      LocalNotifications.cancel({ notifications: [{ id: 1 }] });
+    }
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+    // eslint-disable-next-line
+  }, [notificationsEnabled, savedLocation]);
+
+  const handleNotificationToggle = () => {
+    const newVal = !notificationsEnabled;
+    setNotificationsEnabled(newVal);
+    localStorage.setItem('weather_notifications', newVal.toString());
+  };
 
   const handleGeo = async () => {
     setGeoStatus('loading');
@@ -143,7 +219,6 @@ export default function App() {
       setGeoCity(`${data.name}${data.sys?.country ? ', ' + data.sys.country : ''}`);
       setGeoStatus('success');
       
-      // Сохраняем координаты в localStorage
       const newLoc = { type: 'coords', lat: coords.latitude, lon: coords.longitude };
       localStorage.setItem('weather_location', JSON.stringify(newLoc));
       setSavedLocation(newLoc);
@@ -166,7 +241,6 @@ export default function App() {
         throw new Error('Сервер GitHub недоступен');
       }
       const data = await res.json();
-      
       const latestVersion = data.tag_name;
       
       if (isNewerVersion(latestVersion, CURRENT_VERSION)) {
@@ -221,7 +295,6 @@ export default function App() {
           </header>
 
           {error && <div className="error">{error}</div>}
-
           {loading && !weather && <div className="loader">Загрузка...</div>}
 
           {weather && (
@@ -269,15 +342,34 @@ export default function App() {
         <div className="screen-settings">
           <div className="settings-card">
             <h2>Настройки</h2>
+            
+            {/* Тумблер уведомлений */}
             <div className="settings-item">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Icon name="bell" size={20} color="#c4b5fd" />
+                <span>Показывать уведомления</span>
+              </div>
+              <label className="switch">
+                <input 
+                  type="checkbox" 
+                  checked={notificationsEnabled} 
+                  onChange={handleNotificationToggle} 
+                />
+                <span className="slider round"></span>
+              </label>
+            </div>
+
+            <div className="settings-item" style={{ marginTop: '10px' }}>
               <span>Версия: {CURRENT_VERSION}</span>
             </div>
+            
             <div className="settings-item" style={{ marginTop: '10px' }}>
               <span>Обновления</span>
               <button onClick={checkUpdates} disabled={checkingUpdates}>
                 {checkingUpdates ? 'Проверка...' : 'Проверить'}
               </button>
             </div>
+            
             {updateInfo && (
               <div className={`update-status ${updateInfo.status}`}>
                 {updateInfo.status === 'latest' && (
@@ -329,4 +421,4 @@ export default function App() {
       )}
     </div>
   );
-          }
+      }
