@@ -3,14 +3,13 @@
 body {
   font-family: 'Inter', sans-serif;
   min-height: 100vh;
-  background: #0f0c29; /* Тёмно-фиолетовый фон */
+  background: #0f0c29;
   background: linear-gradient(to bottom, #1e1b4b, #0f0c29);
   color: #e2e8f0;
   transition: background 0.8s ease;
   padding-bottom: 80px; 
 }
 
-/* Динамические фоны в фиолетовых тонах */
 body.clear   { background: linear-gradient(to bottom, #4c1d95, #1e1b4b); }
 body.clouds  { background: linear-gradient(to bottom, #312e81, #0f0c29); }
 body.rain    { background: linear-gradient(to bottom, #1e3a8a, #0f0c29); }
@@ -19,10 +18,9 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 
 .app { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
 
-/* Поиск */
 .search-bar {
   display: flex; gap: 8px;
-  background: rgba(139, 92, 246, 0.15); /* Полупрозрачный фиолетовый */
+  background: rgba(139, 92, 246, 0.15);
   backdrop-filter: blur(12px);
   padding: 10px; border-radius: 16px;
   border: 1px solid rgba(139, 92, 246, 0.3);
@@ -41,7 +39,6 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 }
 .search-bar button:hover { background: rgba(139, 92, 246, 0.5); }
 
-/* Карточки */
 .current-card, .forecast, .settings-card {
   background: rgba(139, 92, 246, 0.1);
   backdrop-filter: blur(14px);
@@ -62,7 +59,6 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 .details p { font-size: 14px; margin: 4px 0; opacity: 0.9; }
 .details p:first-child { font-size: 18px; font-weight: 600; margin-bottom: 8px; color: #c4b5fd; }
 
-/* Прогноз */
 .forecast h2, .settings-card h2 { font-size: 18px; margin-bottom: 14px; font-weight: 600; color: #c4b5fd; }
 .forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
 .forecast-day {
@@ -76,7 +72,6 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 .forecast-day .day-temp { font-size: 18px; font-weight: 600; color: #fff; }
 .forecast-day .day-temp span { font-size: 13px; opacity: 0.6; font-weight: 400; }
 
-/* Настройки */
 .settings-item {
   display: flex; justify-content: space-between; align-items: center;
   background: rgba(139, 92, 246, 0.15); padding: 14px 16px; border-radius: 12px;
@@ -108,7 +103,6 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 
 .loader { text-align: center; padding: 40px; font-size: 18px; color: #c4b5fd; }
 
-/* Навигация */
 .bottom-nav {
   position: fixed; bottom: 0; left: 0; right: 0;
   background: rgba(15, 12, 41, 0.95);
@@ -124,7 +118,6 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 }
 .nav-item.active { color: #8b5cf6; }
 
-/* Гео-оверлей */
 .geo-overlay {
   position: fixed; inset: 0; z-index: 999;
   background: rgba(15, 12, 41, 0.85); backdrop-filter: blur(8px);
