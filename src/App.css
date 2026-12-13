@@ -85,6 +85,15 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 .settings-item button:hover { background: #7c3aed; }
 .settings-item button:disabled { opacity: 0.5; }
 
+.install-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: #8b5cf6; color: white; padding: 12px 24px; border-radius: 10px;
+  text-decoration: none; font-weight: 600; border: none; cursor: pointer;
+  transition: background 0.2s; margin-top: 10px;
+  font-size: 15px;
+}
+.install-btn:hover { background: #7c3aed; }
+
 .switch {
   position: relative; display: inline-block; width: 46px; height: 24px;
 }
