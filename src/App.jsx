@@ -5,7 +5,6 @@ const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
 const CURRENT_VERSION = '1.3.0';
 
-// Иконки в фиолетовом стиле
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
     search: <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>,
@@ -42,9 +41,13 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [units, setUnits] = useState('metric');
   
-  // Инициализация города из localStorage
-  const [currentCity, setCurrentCity] = useState(() => {
-    return localStorage.getItem('weather_city') || 'Minsk';
+  // Восстанавливаем сохраненные координаты или город
+  const [savedLocation, setSavedLocation] = useState(() => {
+    const saved = localStorage.getItem('weather_location');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return { type: 'city', value: 'Minsk' };
   });
   
   const [geoStatus, setGeoStatus] = useState(null);
@@ -52,29 +55,34 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
 
-  const fetchWeather = async (city = null, lat = null, lon = null) => {
+  const fetchWeather = async (location) => {
     setLoading(true);
     setError('');
     try {
       const unit = units === 'metric' ? 'metric' : 'imperial';
       let currentUrl = '';
       
-      if (lat && lon) {
-        currentUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=${unit}&lang=ru`;
+      if (location.type === 'coords') {
+        currentUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${location.lat}&lon=${location.lon}&appid=${API_KEY}&units=${unit}&lang=ru`;
       } else {
-        currentUrl = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=${unit}&lang=ru`;
+        currentUrl = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(location.value)}&appid=${API_KEY}&units=${unit}&lang=ru`;
       }
 
       const currRes = await fetch(currentUrl);
-      if (!currRes.ok) throw new Error('Город не найден');
+      if (!currRes.ok) {
+        if (currRes.status === 404) throw new Error('Город не найден. Проверьте название.');
+        if (currRes.status === 401) throw new Error('Ошибка ключа API.');
+        throw new Error('Не удалось загрузить погоду.');
+      }
       const currData = await currRes.json();
       
       setWeather(currData);
-      
-      // Сохраняем город, если он был найден через поиск
-      if (!lat && !lon) {
-        localStorage.setItem('weather_city', currData.name);
-        setCurrentCity(currData.name);
+
+      // Сохраняем локацию в localStorage в зависимости от того, как искали
+      if (location.type === 'city') {
+        const newLoc = { type: 'city', value: currData.name };
+        localStorage.setItem('weather_location', JSON.stringify(newLoc));
+        setSavedLocation(newLoc);
       }
 
       const foreRes = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${currData.coord.lat}&lon=${currData.coord.lon}&appid=${API_KEY}&units=${unit}&lang=ru`);
@@ -97,9 +105,8 @@ export default function App() {
     }
   };
 
-  // Загружаем погоду при старте
   useEffect(() => {
-    fetchWeather(currentCity);
+    fetchWeather(savedLocation);
     // eslint-disable-next-line
   }, [units]);
 
@@ -110,11 +117,24 @@ export default function App() {
       if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation) {
         const { Geolocation } = window.Capacitor.Plugins;
         const perm = await Geolocation.requestPermissions();
-        if (perm.location === 'denied') throw new Error('Доступ запрещён');
+        if (perm.location === 'denied') throw new Error('Доступ к геолокации запрещён');
         const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true });
         coords = pos.coords;
       } else {
-        coords = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true }));
+        coords = await new Promise((res, rej) => 
+          navigator.geolocation.getCurrentPosition(
+            res, 
+            (err) => {
+              const msgs = {
+                1: 'Доступ к геолокации запрещён',
+                2: 'Не удалось определить местоположение',
+                3: 'Время ожидания истекло'
+              };
+              rej(new Error(msgs[err.code] || 'Ошибка геолокации'));
+            }, 
+            { enableHighAccuracy: true }
+          )
+        );
       }
       
       const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${coords.latitude}&lon=${coords.longitude}&appid=${API_KEY}&units=metric&lang=ru`);
@@ -123,11 +143,16 @@ export default function App() {
       setGeoCity(`${data.name}${data.sys?.country ? ', ' + data.sys.country : ''}`);
       setGeoStatus('success');
       
-      fetchWeather(null, coords.latitude, coords.longitude);
+      // Сохраняем координаты в localStorage
+      const newLoc = { type: 'coords', lat: coords.latitude, lon: coords.longitude };
+      localStorage.setItem('weather_location', JSON.stringify(newLoc));
+      setSavedLocation(newLoc);
+
+      fetchWeather(newLoc);
       setTimeout(() => setGeoStatus(null), 1500);
     } catch (err) {
       setGeoStatus(null);
-      setError(err.message || 'Ошибка геолокации');
+      setError(err.message || 'Не удалось определить местоположение');
     }
   };
 
@@ -136,7 +161,10 @@ export default function App() {
     setUpdateInfo(null);
     try {
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`);
-      if (!res.ok) throw new Error('Ошибка GitHub API');
+      if (!res.ok) {
+        if (res.status === 404) throw new Error('Релизы не найдены на GitHub');
+        throw new Error('Сервер GitHub недоступен');
+      }
       const data = await res.json();
       
       const latestVersion = data.tag_name;
@@ -147,7 +175,7 @@ export default function App() {
         setUpdateInfo({ status: 'latest' });
       }
     } catch (err) {
-      setUpdateInfo({ status: 'error', message: err.message });
+      setUpdateInfo({ status: 'error', message: err.message || 'Ошибка сети' });
     } finally {
       setCheckingUpdates(false);
     }
@@ -175,7 +203,14 @@ export default function App() {
             <input 
               type="text" 
               placeholder="Введите город..." 
-              onKeyDown={(e) => { if (e.key === 'Enter') { setCurrentCity(e.target.value); fetchWeather(e.target.value); e.target.value = ''; }}}
+              onKeyDown={(e) => { 
+                if (e.key === 'Enter') { 
+                  const loc = { type: 'city', value: e.target.value };
+                  setSavedLocation(loc);
+                  fetchWeather(loc); 
+                  e.target.value = ''; 
+                }
+              }}
             />
             <button onClick={handleGeo} title="Моё местоположение">
               <Icon name="geo" size={20} />
@@ -294,4 +329,4 @@ export default function App() {
       )}
     </div>
   );
-      }
+          }
