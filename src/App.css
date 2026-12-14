@@ -59,7 +59,6 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 .details p { font-size: 14px; margin: 4px 0; opacity: 0.9; }
 .details p:first-child { font-size: 18px; font-weight: 600; margin-bottom: 8px; color: #c4b5fd; }
 
-/* Новый блок с обновлением */
 .update-row {
   display: flex; justify-content: space-between; align-items: center;
   margin-top: 20px; padding-top: 16px;
@@ -130,12 +129,6 @@ input:checked + .slider:before { transform: translateX(22px); }
 .update-status.latest { color: #4ade80; }
 .update-status.new { color: #c4b5fd; }
 .update-status.error { color: #f87171; }
-.download-link {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: #8b5cf6; color: white; padding: 10px 20px; border-radius: 10px;
-  text-decoration: none; font-weight: 600; transition: background 0.2s;
-}
-.download-link:hover { background: #7c3aed; }
 
 .error {
   background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5);
