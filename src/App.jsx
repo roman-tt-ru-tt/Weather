@@ -3,10 +3,12 @@ import './App.css';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
+import { FileOpener } from '@capawesome-team/capacitor-file-opener';
+import { NativeSettings, AndroidSettings } from 'capacitor-native-settings';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.4.0'; // <--- ЭТО МЕНЯЕТСЯ АВТОМАТИЧЕСКИ ЭКШЕНОМ
+const CURRENT_VERSION = '1.4.0'; // <--- МЕНЯТЬ НЕ НУЖНО, ЭКШЕН ОБНОВИТ САМ
 
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
@@ -128,7 +130,6 @@ export default function App() {
     }
   };
 
-  // Регистрация кнопки действия для уведомления
   useEffect(() => {
     const setupNotifications = async () => {
       try {
@@ -140,7 +141,7 @@ export default function App() {
                 {
                   id: 'refresh',
                   title: 'Обновить',
-                  foreground: true // Открывает приложение при нажатии
+                  foreground: true
                 }
               ]
             }
@@ -152,7 +153,6 @@ export default function App() {
     };
     setupNotifications();
 
-    // Слушаем нажатия на кнопки уведомления
     const listener = LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
       if (notification.actionId === 'refresh') {
         fetchWeather(savedLocation);
@@ -162,12 +162,10 @@ export default function App() {
     return () => {
       listener.then(l => l.remove());
     };
-    // eslint-disable-next-line
   }, [savedLocation]);
 
   useEffect(() => {
     fetchWeather(savedLocation);
-    // eslint-disable-next-line
   }, [units]);
 
   useEffect(() => {
@@ -196,7 +194,7 @@ export default function App() {
             id: 1,
             ongoing: keepNotification,
             autoCancel: !keepNotification,
-            actionTypeId: 'WEATHER_ACTIONS' // Привязка кнопки
+            actionTypeId: 'WEATHER_ACTIONS'
           }
         ]
       });
@@ -223,7 +221,6 @@ export default function App() {
     return () => {
       if (intervalId) clearInterval(intervalId);
     };
-    // eslint-disable-next-line
   }, [notificationsEnabled, keepNotification, savedLocation]);
 
   const handleNotificationToggle = () => {
@@ -246,7 +243,12 @@ export default function App() {
       if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation) {
         const { Geolocation } = window.Capacitor.Plugins;
         const perm = await Geolocation.requestPermissions();
-        if (perm.location === 'denied') throw new Error('Доступ к геолокации запрещён. Разрешите его в настройках телефона.');
+        if (perm.location === 'denied') {
+          setGeoStatus(null);
+          setError('Доступ к геолокации запрещён. Откройте настройки и разрешите доступ.');
+          NativeSettings.openAndroid({ option: AndroidSettings.ApplicationDetails }).catch(() => {});
+          return;
+        }
         
         const pos = await Geolocation.getCurrentPosition({ 
           enableHighAccuracy: true,
@@ -287,7 +289,8 @@ export default function App() {
       setGeoStatus(null);
       let errorMsg = err.message || '';
       if (errorMsg.includes('Location services are not enabled')) {
-        errorMsg = 'Службы геолокации выключены. Включите GPS.';
+        errorMsg = 'Службы геолокации выключены. Откройте настройки и включите GPS.';
+        NativeSettings.openAndroid({ option: AndroidSettings.Location }).catch(() => {});
       } else if (errorMsg.includes('Could not obtain location in time')) {
         errorMsg = 'Не удалось определить местоположение вовремя. Убедитесь, что вы на улице или у окна.';
       }
@@ -315,7 +318,7 @@ export default function App() {
       if (isNewerVersion(latestVersion, CURRENT_VERSION)) {
         const apkAsset = data.assets.find(a => a.name.endsWith('.apk'));
         if (!apkAsset) {
-          setUpdateInfo({ status: 'error', message: 'В релизе нет APK файла. Обратитесь к разработчику.' });
+          setUpdateInfo({ status: 'error', message: 'В релизе нет APK файла.' });
           return;
         }
         
@@ -354,7 +357,7 @@ export default function App() {
         const fileName = `update-${updateInfo.version}.apk`;
 
         try {
-          await Filesystem.writeFile({
+          const result = await Filesystem.writeFile({
             path: fileName,
             data: base64data,
             directory: Directory.Cache,
@@ -362,10 +365,17 @@ export default function App() {
 
           setDownloadProgress('Установка...');
 
-          if (Capacitor.getPlatform() === 'android') {
-            window.open(updateInfo.apkUrl, '_system');
-          } else {
-             window.open(updateInfo.apkUrl, '_blank');
+          try {
+            await FileOpener.open({
+              filePath: result.uri,
+              contentType: 'application/vnd.android.package-archive'
+            });
+          } catch (openErr) {
+            console.error('FileOpener error:', openErr);
+            setDownloadProgress('Разрешите установку из этого источника');
+            setTimeout(() => {
+              NativeSettings.openAndroid({ option: AndroidSettings.ApplicationDetails }).catch(() => {});
+            }, 1000);
           }
 
           setDownloadProgress('');
@@ -488,11 +498,7 @@ export default function App() {
                 <span>Показывать уведомления</span>
               </div>
               <label className="switch">
-                <input 
-                  type="checkbox" 
-                  checked={notificationsEnabled} 
-                  onChange={handleNotificationToggle} 
-                />
+                <input type="checkbox" checked={notificationsEnabled} onChange={handleNotificationToggle} />
                 <span className="slider round"></span>
               </label>
             </div>
@@ -500,12 +506,7 @@ export default function App() {
             <div className="settings-item" style={{ marginTop: '10px' }}>
               <span>Не выгружать при закрытии</span>
               <label className="switch">
-                <input 
-                  type="checkbox" 
-                  checked={keepNotification} 
-                  onChange={handleKeepNotificationToggle} 
-                  disabled={!notificationsEnabled}
-                />
+                <input type="checkbox" checked={keepNotification} onChange={handleKeepNotificationToggle} disabled={!notificationsEnabled} />
                 <span className="slider round"></span>
               </label>
             </div>
@@ -529,16 +530,10 @@ export default function App() {
                 {updateInfo.status === 'new' && (
                   <>
                     <div style={{marginBottom: '8px'}}>Доступна новая версия: <b>{updateInfo.version}</b></div>
-                    
                     {isDownloading ? (
-                      <div style={{ color: '#c4b5fd', fontWeight: 'bold' }}>
-                        {downloadProgress}
-                      </div>
+                      <div style={{ color: '#c4b5fd', fontWeight: 'bold' }}>{downloadProgress}</div>
                     ) : (
-                      <button 
-                        onClick={handleInstallUpdate} 
-                        className="install-btn"
-                      >
+                      <button onClick={handleInstallUpdate} className="install-btn">
                         <Icon name="install" size={16} /> Скачать и установить
                       </button>
                     )}
@@ -582,4 +577,4 @@ export default function App() {
       )}
     </div>
   );
-          }
+}
