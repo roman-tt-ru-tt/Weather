@@ -2,17 +2,17 @@ name: Build and Release
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -20,88 +20,117 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '21'
 
-      - name: Sync Version from Capacitor Config
-        id: get_version
+      - name: Validate configuration and prepare version
+        id: version
+        env:
+          VITE_OPENWEATHER_API_KEY: ${{ secrets.VITE_OPENWEATHER_API_KEY }}
+          VITE_WEATHER_API_BASE: ${{ secrets.VITE_WEATHER_API_BASE }}
         run: |
-          VERSION=$(node -p "require('./capacitor.config.json').android.versionName")
-          CODE=$(node -p "require('./capacitor.config.json').android.versionCode")
-          echo "Version: $VERSION, Code: $CODE"
-          
-          node -e "const fs=require('fs');const p=require('./package.json');p.version='$VERSION';fs.writeFileSync('./package.json',JSON.stringify(p,null,2));"
-          sed -i "s/const CURRENT_VERSION = '.*';/const CURRENT_VERSION = '$VERSION';/g" src/App.jsx
-          
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-
-      - name: Check if tag exists and create if needed
-        id: tag_check
-        run: |
-          VERSION="${{ steps.get_version.outputs.VERSION }}"
-          if git ls-remote --tags origin | grep -q "refs/tags/v$VERSION"; then
-            echo "Tag v$VERSION already exists, skipping release."
-            echo "SKIP_RELEASE=true" >> $GITHUB_OUTPUT
+          if [ -z "$VITE_WEATHER_API_BASE" ] && [ -z "$VITE_OPENWEATHER_API_KEY" ]; then
+            echo "Add VITE_WEATHER_API_BASE (recommended, proxy URL) or VITE_OPENWEATHER_API_KEY to repository Settings > Secrets and variables > Actions." >&2
+            exit 1
+          fi
+          VERSION=$(node -e "const c=require('./capacitor.config.json'); process.stdout.write(c.android.versionName)")
+          CODE=$(node -e "const c=require('./capacitor.config.json'); process.stdout.write(String(c.android.versionCode))")
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "CODE=$CODE" >> "$GITHUB_OUTPUT"
+          echo "VITE_APP_VERSION=$VERSION" > .env.production
+          if [ -n "$VITE_WEATHER_API_BASE" ]; then
+            echo "VITE_WEATHER_API_BASE=$VITE_WEATHER_API_BASE" >> .env.production
           else
-            echo "Tag v$VERSION is new."
-            echo "SKIP_RELEASE=false" >> $GITHUB_OUTPUT
+            echo "VITE_OPENWEATHER_API_KEY=$VITE_OPENWEATHER_API_KEY" >> .env.production
           fi
 
       - name: Install dependencies
         run: npm install
 
-      - name: Build Web App
+      - name: Build web app
         run: npm run build
 
-      - name: Add Android platform
+      - name: Add Android platform and sync plugins
         run: |
           npx cap add android
-          npx cap sync
+          npx cap sync android
 
-      - name: Add Permissions to Manifest
+      - name: Configure Android permissions and version
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+          CODE: ${{ steps.version.outputs.CODE }}
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />' "$MANIFEST"
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />' "$MANIFEST"
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' "$MANIFEST"
+          python3 - <<'PY'
+          import os, pathlib, re
+          path = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          manifest = path.read_text()
+          permissions = [
+            'android.permission.INTERNET',
+            'android.permission.ACCESS_COARSE_LOCATION',
+            'android.permission.ACCESS_FINE_LOCATION',
+            'android.permission.POST_NOTIFICATIONS',
+            'android.permission.REQUEST_INSTALL_PACKAGES',
+          ]
+          for permission in permissions:
+            line = f'<uses-permission android:name="{permission}" />'
+            if permission not in manifest:
+              manifest = manifest.replace('<application', f'    {line}\n    <application', 1)
+          path.write_text(manifest)
+          gradle = pathlib.Path('android/app/build.gradle')
+          if gradle.exists():
+            text = gradle.read_text()
+            text = re.sub(r'versionCode\s+\d+', f'versionCode {os.environ["CODE"]}', text)
+            text = re.sub(r'versionName\s+"[^"]+"', f'versionName "{os.environ["VERSION"]}"', text)
+            gradle.write_text(text)
+          PY
 
-      - name: Decode Keystore
+      - name: Decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/weather-release.jks
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "Missing KEYSTORE_BASE64 secret." >&2; exit 1; fi
+          mkdir -p android/app
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/weather-release.jks
 
-      - name: Build Signed APK
+      - name: Build signed APK
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          for name in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "Missing required GitHub secret: $name" >&2; exit 1; fi
+          done
           chmod +x gradlew
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file=$(pwd)/app/weather-release.jks \
-            -Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD \
-            -Pandroid.injected.signing.key.alias=$KEY_ALIAS \
-            -Pandroid.injected.signing.key.password=$KEY_PASSWORD
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$(pwd)/app/weather-release.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
-      - name: Upload APK Artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: weather-app-release
+          name: weather-app-v${{ steps.version.outputs.VERSION }}
           path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
 
-      - name: Create Release
-        if: steps.tag_check.outputs.SKIP_RELEASE == 'false'
+      - name: Publish APK directly to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.get_version.outputs.VERSION }}
+          tag_name: v${{ steps.version.outputs.VERSION }}
+          target_commitish: main
+          name: Weather v${{ steps.version.outputs.VERSION }}
+          body: |
+            APK для Android. Скачайте файл app-release.apk в разделе Assets.
+            Если это обновление существующего приложения, не удаляйте старую версию перед установкой.
           files: android/app/build/outputs/apk/release/app-release.apk
-          name: Release v${{ steps.get_version.outputs.VERSION }}
+          overwrite_files: true
           draft: false
           prerelease: false
         env:
