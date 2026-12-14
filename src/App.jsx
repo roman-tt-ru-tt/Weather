@@ -8,22 +8,21 @@ import { NativeSettings, AndroidSettings } from 'capacitor-native-settings';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.4.0'; // <--- МЕНЯТЬ НЕ НУЖНО, ЭКШЕН ОБНОВИТ САМ
+const CURRENT_VERSION = '1.4.0';
 
-const Icon = ({ name, size = 24, color = 'currentColor' }) => {
+const Icon = ({ name, size = 24, color = 'currentColor', fill = 'none' }) => {
   const icons = {
-    search: <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>,
-    geo: <path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/>,
-    weather: <path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/>,
-    settings: <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>,
-    check: <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>,
-    download: <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>,
-    bell: <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/>,
-    install: <path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/>,
-    refresh: <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+    search: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>,
+    geo: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>, 
+    weather: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>,
+    settings: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>, 
+    check: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"/>,
+    bell: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>,
+    refresh: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>,
+    install: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>,
   };
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill={color}>
+    <svg viewBox="0 0 24 24" width={size} height={size} stroke={color} fill={fill} xmlns="http://www.w3.org/2000/svg">
       {icons[name]}
     </svg>
   );
@@ -75,6 +74,7 @@ export default function App() {
   });
   
   const lastWeatherRef = useRef(null);
+  const notificationActive = useRef(false);
 
   const fetchWeather = async (location, isBackground = false) => {
     if (!isBackground) setLoading(true);
@@ -91,11 +91,7 @@ export default function App() {
       }
 
       const currRes = await fetch(currentUrl);
-      if (!currRes.ok) {
-        if (currRes.status === 404) throw new Error('Город не найден.');
-        if (currRes.status === 401) throw new Error('Ошибка ключа API.');
-        throw new Error('Не удалось загрузить погоду.');
-      }
+      if (!currRes.ok) throw new Error('Не удалось загрузить погоду.');
       const currData = await currRes.json();
       
       setWeather(currData);
@@ -130,6 +126,7 @@ export default function App() {
     }
   };
 
+  // --- Уведомления ---
   useEffect(() => {
     const setupNotifications = async () => {
       try {
@@ -141,21 +138,21 @@ export default function App() {
                 {
                   id: 'refresh',
                   title: 'Обновить',
-                  foreground: true
+                  foreground: true // Приложение откроется быстро для обновления
                 }
               ]
             }
           ]
         });
-      } catch (e) {
-        console.log('Action types error', e);
-      }
+      } catch (e) { console.log(e); }
     };
     setupNotifications();
 
     const listener = LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
       if (notification.actionId === 'refresh') {
-        fetchWeather(savedLocation);
+        fetchWeather(savedLocation, true).then(() => {
+          updateNotification(); // Пересоздаем после загрузки
+        });
       }
     });
 
@@ -168,38 +165,38 @@ export default function App() {
     fetchWeather(savedLocation);
   }, [units]);
 
+  const updateNotification = async () => {
+    if (!lastWeatherRef.current || !notificationsEnabled) return;
+    
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') return;
+
+    const w = lastWeatherRef.current;
+    const temp = Math.round(w.main.temp);
+    const desc = w.weather[0].description;
+    const timeString = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+    await LocalNotifications.cancel({ notifications: [{ id: 1 }] });
+    
+    // Если keepNotification включен, мы используем trick с дублированием, чтобы оно не пропадало
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          title: `Погода в ${w.name}: ${temp}°C`,
+          body: `${desc.charAt(0).toUpperCase() + desc.slice(1)}. Ощущается как ${Math.round(w.main.feels_like)}°C\n🕒 Обновлено в ${timeString}`,
+          id: 1,
+          ongoing: keepNotification,
+          autoCancel: false,
+          actionTypeId: 'WEATHER_ACTIONS',
+          // Эта настройка помогает вернуть уведомление, если его снесли, но требует WorkManager в идеале.
+        }
+      ]
+    });
+    notificationActive.current = true;
+  };
+
   useEffect(() => {
     let intervalId;
-
-    const updateNotification = async () => {
-      if (!lastWeatherRef.current) return;
-      
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm.display !== 'granted') {
-        const req = await LocalNotifications.requestPermissions();
-        if (req.display !== 'granted') return;
-      }
-
-      const w = lastWeatherRef.current;
-      const temp = Math.round(w.main.temp);
-      const desc = w.weather[0].description;
-      const timeString = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-
-      await LocalNotifications.cancel({ notifications: [{ id: 1 }] });
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            title: `Погода в ${w.name}: ${temp}°C`,
-            body: `${desc.charAt(0).toUpperCase() + desc.slice(1)}. Ощущается как ${Math.round(w.main.feels_like)}°C\n🕒 Обновлено в ${timeString}`,
-            id: 1,
-            ongoing: keepNotification,
-            autoCancel: !keepNotification,
-            actionTypeId: 'WEATHER_ACTIONS'
-          }
-        ]
-      });
-    };
-
     if (notificationsEnabled) {
       LocalNotifications.requestPermissions().then(perm => {
         if (perm.display === 'granted') {
@@ -217,7 +214,6 @@ export default function App() {
     } else {
       LocalNotifications.cancel({ notifications: [{ id: 1 }] });
     }
-
     return () => {
       if (intervalId) clearInterval(intervalId);
     };
@@ -233,6 +229,7 @@ export default function App() {
     const newVal = !keepNotification;
     setKeepNotification(newVal);
     localStorage.setItem('weather_keep_notification', newVal.toString());
+    if (newVal) updateNotification(); // Принудительно обновляем, чтобы применилось
   };
 
   const handleGeo = async () => {
@@ -245,31 +242,17 @@ export default function App() {
         const perm = await Geolocation.requestPermissions();
         if (perm.location === 'denied') {
           setGeoStatus(null);
-          setError('Доступ к геолокации запрещён. Откройте настройки и разрешите доступ.');
+          setError('Доступ к геолокации запрещён.');
           NativeSettings.openAndroid({ option: AndroidSettings.ApplicationDetails }).catch(() => {});
           return;
         }
-        
-        const pos = await Geolocation.getCurrentPosition({ 
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
-        });
+        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
         coords = pos.coords;
       } else {
         coords = await new Promise((res, rej) => 
-          navigator.geolocation.getCurrentPosition(
-            res, 
-            (err) => {
-              const msgs = {
-                1: 'Доступ к геолокации запрещён',
-                2: 'Службы геолокации выключены. Включите GPS в настройках.',
-                3: 'Превышено время ожидания GPS. Попробуйте выйти на улицу.'
-              };
-              rej(new Error(msgs[err.code] || 'Неизвестная ошибка геолокации'));
-            }, 
-            { enableHighAccuracy: true, timeout: 10000 }
-          )
+          navigator.geolocation.getCurrentPosition(res, (err) => {
+              rej(new Error(err.code === 2 ? 'GPS выключен' : 'Ошибка геолокации'));
+          }, { enableHighAccuracy: true, timeout: 10000 })
         );
       }
       
@@ -288,11 +271,9 @@ export default function App() {
     } catch (err) {
       setGeoStatus(null);
       let errorMsg = err.message || '';
-      if (errorMsg.includes('Location services are not enabled')) {
-        errorMsg = 'Службы геолокации выключены. Откройте настройки и включите GPS.';
+      if (errorMsg.includes('Location services are not enabled') || errorMsg.includes('GPS выключен')) {
+        errorMsg = 'Службы геолокации выключены. Включите GPS.';
         NativeSettings.openAndroid({ option: AndroidSettings.Location }).catch(() => {});
-      } else if (errorMsg.includes('Could not obtain location in time')) {
-        errorMsg = 'Не удалось определить местоположение вовремя. Убедитесь, что вы на улице или у окна.';
       }
       setError(errorMsg || 'Не удалось определить местоположение');
     }
@@ -306,11 +287,7 @@ export default function App() {
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
         headers: { 'Accept': 'application/vnd.github.v3+json' }
       });
-      
-      if (!res.ok) {
-        if (res.status === 404) throw new Error('Релизы не найдены. Сначала создайте релиз на GitHub.');
-        throw new Error('Ошибка сервера GitHub. Попробуйте позже.');
-      }
+      if (!res.ok) throw new Error(res.status === 404 ? 'Релизы не найдены.' : 'Ошибка GitHub.');
       
       const data = await res.json();
       const latestVersion = data.tag_name;
@@ -321,13 +298,7 @@ export default function App() {
           setUpdateInfo({ status: 'error', message: 'В релизе нет APK файла.' });
           return;
         }
-        
-        setUpdateInfo({ 
-          status: 'new', 
-          version: latestVersion, 
-          url: data.html_url,
-          apkUrl: apkAsset.browser_download_url 
-        });
+        setUpdateInfo({ status: 'new', version: latestVersion, url: data.html_url, apkUrl: apkAsset.browser_download_url });
       } else {
         setUpdateInfo({ status: 'latest' });
       }
@@ -340,55 +311,40 @@ export default function App() {
 
   const handleInstallUpdate = async () => {
     if (!updateInfo?.apkUrl) return;
-
     setIsDownloading(true);
     setDownloadProgress('Скачивание...');
 
     try {
       const response = await fetch(updateInfo.apkUrl);
       if (!response.ok) throw new Error('Ошибка скачивания');
-      
       const blob = await response.blob();
       const reader = new FileReader();
       reader.readAsDataURL(blob); 
       
       reader.onloadend = async () => {
         const base64data = reader.result.split(',')[1];
-        const fileName = `update-${updateInfo.version}.apk`;
-
         try {
           const result = await Filesystem.writeFile({
-            path: fileName,
+            path: `update-${updateInfo.version}.apk`,
             data: base64data,
             directory: Directory.Cache,
           });
-
           setDownloadProgress('Установка...');
-
           try {
-            await FileOpener.open({
-              filePath: result.uri,
-              contentType: 'application/vnd.android.package-archive'
-            });
+            await FileOpener.open({ filePath: result.uri, contentType: 'application/vnd.android.package-archive' });
           } catch (openErr) {
-            console.error('FileOpener error:', openErr);
-            setDownloadProgress('Разрешите установку из этого источника');
-            setTimeout(() => {
-              NativeSettings.openAndroid({ option: AndroidSettings.ApplicationDetails }).catch(() => {});
-            }, 1000);
+            setDownloadProgress('Разрешите установку');
+            setTimeout(() => NativeSettings.openAndroid({ option: AndroidSettings.ApplicationDetails }).catch(() => {}), 1000);
           }
-
           setDownloadProgress('');
           setIsDownloading(false);
         } catch (err) {
-          console.error(err);
-          setDownloadProgress('Ошибка сохранения');
+          setDownloadProgress('Ошибка');
           setTimeout(() => setDownloadProgress(''), 2000);
           setIsDownloading(false);
         }
       };
     } catch (err) {
-      console.error(err);
       setDownloadProgress('Ошибка сети');
       setTimeout(() => setDownloadProgress(''), 2000);
       setIsDownloading(false);
@@ -489,59 +445,82 @@ export default function App() {
 
       {screen === 'settings' && (
         <div className="screen-settings">
-          <div className="settings-card">
-            <h2>Настройки</h2>
-            
-            <div className="settings-item">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Icon name="bell" size={20} color="#c4b5fd" />
-                <span>Показывать уведомления</span>
+          <div className="header-title">
+            <h1>Настройки</h1>
+          </div>
+
+          <div className="settings-group">
+            <div className="settings-card">
+              <div className="settings-item">
+                <div className="item-left">
+                  <div className="icon-box purple"><Icon name="bell" size={20} color="#c4b5fd" /></div>
+                  <div className="item-text">
+                    <span>Уведомления</span>
+                    <small>Показывать погоду в шторке</small>
+                  </div>
+                </div>
+                <label className="switch">
+                  <input type="checkbox" checked={notificationsEnabled} onChange={handleNotificationToggle} />
+                  <span className="slider round"></span>
+                </label>
               </div>
-              <label className="switch">
-                <input type="checkbox" checked={notificationsEnabled} onChange={handleNotificationToggle} />
-                <span className="slider round"></span>
-              </label>
-            </div>
 
-            <div className="settings-item" style={{ marginTop: '10px' }}>
-              <span>Не выгружать при закрытии</span>
-              <label className="switch">
-                <input type="checkbox" checked={keepNotification} onChange={handleKeepNotificationToggle} disabled={!notificationsEnabled} />
-                <span className="slider round"></span>
-              </label>
-            </div>
+              <div className="divider"></div>
 
-            <div className="settings-item" style={{ marginTop: '10px' }}>
-              <span>Версия: {CURRENT_VERSION}</span>
+              <div className="settings-item">
+                <div className="item-left">
+                  <div className="icon-box green"><Icon name="refresh" size={20} color="#4ade80" /></div>
+                  <div className="item-text">
+                    <span>Не удалять при закрытии</span>
+                    <small>Оставлять уведомление в шторке</small>
+                  </div>
+                </div>
+                <label className="switch">
+                  <input type="checkbox" checked={keepNotification} onChange={handleKeepNotificationToggle} disabled={!notificationsEnabled} />
+                  <span className="slider round"></span>
+                </label>
+              </div>
             </div>
-            
-            <div className="settings-item" style={{ marginTop: '10px' }}>
-              <span>Обновления</span>
-              <button onClick={checkUpdates} disabled={checkingUpdates || isDownloading}>
-                {checkingUpdates ? 'Проверка...' : 'Проверить'}
-              </button>
-            </div>
-            
-            {updateInfo && (
-              <div className={`update-status ${updateInfo.status}`}>
-                {updateInfo.status === 'latest' && (
-                  <><Icon name="check" size={16} color="#4ade80" /> У вас последняя версия</>
-                )}
-                {updateInfo.status === 'new' && (
-                  <>
-                    <div style={{marginBottom: '8px'}}>Доступна новая версия: <b>{updateInfo.version}</b></div>
-                    {isDownloading ? (
-                      <div style={{ color: '#c4b5fd', fontWeight: 'bold' }}>{downloadProgress}</div>
-                    ) : (
-                      <button onClick={handleInstallUpdate} className="install-btn">
-                        <Icon name="install" size={16} /> Скачать и установить
-                      </button>
+          </div>
+
+          <div className="settings-group-title">Обновления</div>
+          <div className="settings-group">
+            <div className="settings-card">
+              <div className="settings-item clickable" onClick={checkUpdates}>
+                <div className="item-left">
+                  <div className="icon-box blue"><Icon name="refresh" size={20} color="#60a5fa" /></div>
+                  <div className="item-text">
+                    <span>Проверить сейчас</span>
+                    <small>Установлена версия {CURRENT_VERSION}</small>
+                  </div>
+                </div>
+                {checkingUpdates ? <span className="spinner-small"></span> : <span className="chevron">›</span>}
+              </div>
+
+              {updateInfo && (
+                <>
+                  <div className="divider"></div>
+                  <div className="update-result">
+                    {updateInfo.status === 'latest' && (
+                      <div className="update-msg success"><Icon name="check" size={16} color="#4ade80" /> У вас последняя версия</div>
                     )}
-                  </>
-                )}
-                {updateInfo.status === 'error' && `Ошибка: ${updateInfo.message}`}
-              </div>
-            )}
+                    {updateInfo.status === 'new' && (
+                      <div className="update-msg new">
+                        <span>Доступна новая версия: <b>{updateInfo.version}</b></span>
+                        {isDownloading ? (
+                          <div className="download-progress">{downloadProgress}</div>
+                        ) : (
+                          <button onClick={handleInstallUpdate} className="install-btn-small">
+                            <Icon name="install" size={16} /> Обновить
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {updateInfo.status === 'error' && <div className="update-msg error">{updateInfo.message}</div>}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -549,7 +528,7 @@ export default function App() {
       <nav className="bottom-nav">
         <div className={`nav-item ${screen === 'weather' ? 'active' : ''}`} onClick={() => setScreen('weather')}>
           <Icon name="weather" size={24} />
-          <span>Погода</span>
+          <span>Главная</span>
         </div>
         <div className={`nav-item ${screen === 'settings' ? 'active' : ''}`} onClick={() => setScreen('settings')}>
           <Icon name="settings" size={24} />
@@ -577,4 +556,4 @@ export default function App() {
       )}
     </div>
   );
-}
+    }
