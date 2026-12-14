@@ -26,7 +26,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      # --- АВТОМАТИЧЕСКАЯ СИНХРОНИЗАЦИЯ ВЕРСИИ ---
       - name: Sync Version from Capacitor Config
         id: get_version
         run: |
@@ -34,13 +33,9 @@ jobs:
           CODE=$(node -p "require('./capacitor.config.json').android.versionCode")
           echo "Version: $VERSION, Code: $CODE"
           
-          # Обновляем package.json
           node -e "const fs=require('fs');const p=require('./package.json');p.version='$VERSION';fs.writeFileSync('./package.json',JSON.stringify(p,null,2));"
-          
-          # Обновляем App.jsx
           sed -i "s/const CURRENT_VERSION = '.*';/const CURRENT_VERSION = '$VERSION';/g" src/App.jsx
           
-          # Сохраняем в аутпут для тегов
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Check if tag exists and create if needed
@@ -72,6 +67,7 @@ jobs:
           sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />' "$MANIFEST"
           sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />' "$MANIFEST"
           sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' "$MANIFEST"
 
       - name: Decode Keystore
         env:
