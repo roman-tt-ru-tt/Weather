@@ -59,6 +59,21 @@ body.night   { background: linear-gradient(to bottom, #020617, #0f0c29); }
 .details p { font-size: 14px; margin: 4px 0; opacity: 0.9; }
 .details p:first-child { font-size: 18px; font-weight: 600; margin-bottom: 8px; color: #c4b5fd; }
 
+/* Новый блок с обновлением */
+.update-row {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 20px; padding-top: 16px;
+  border-top: 1px solid rgba(139, 92, 246, 0.2);
+}
+.last-updated { font-size: 13px; opacity: 0.7; }
+.refresh-btn {
+  background: rgba(139, 92, 246, 0.2); border: 1px solid rgba(139, 92, 246, 0.3);
+  color: #c4b5fd; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
+  transition: background 0.2s;
+}
+.refresh-btn:hover { background: rgba(139, 92, 246, 0.4); }
+
 .forecast h2, .settings-card h2 { font-size: 18px; margin-bottom: 14px; font-weight: 600; color: #c4b5fd; }
 .forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
 .forecast-day {
