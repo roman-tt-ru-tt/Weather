@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 
 const API_KEY = 'c52724434fe5be282d2ed7a70bc3eef8';
 const GITHUB_REPO = 'roman-tt-ru-tt/Weather';
-const CURRENT_VERSION = '1.4.0'; // <--- ЭТО МЕНЯТЬ НЕ НУЖНО, ЭКШЕН САМ ЗАМЕНИТ
+const CURRENT_VERSION = '1.4.0'; // <--- ЭТО МЕНЯЕТСЯ АВТОМАТИЧЕСКИ ЭКШЕНОМ
 
 const Icon = ({ name, size = 24, color = 'currentColor' }) => {
   const icons = {
@@ -17,7 +17,8 @@ const Icon = ({ name, size = 24, color = 'currentColor' }) => {
     check: <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>,
     download: <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>,
     bell: <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/>,
-    install: <path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/>
+    install: <path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/>,
+    refresh: <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
   };
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill={color}>
@@ -45,6 +46,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [units, setUnits] = useState('metric');
+  const [lastUpdated, setLastUpdated] = useState(null);
   
   const [savedLocation, setSavedLocation] = useState(() => {
     const saved = localStorage.getItem('weather_location');
@@ -96,6 +98,7 @@ export default function App() {
       
       setWeather(currData);
       lastWeatherRef.current = currData;
+      setLastUpdated(new Date());
 
       if (location.type === 'city') {
         const newLoc = { type: 'city', value: currData.name };
@@ -124,6 +127,43 @@ export default function App() {
       if (!isBackground) setLoading(false);
     }
   };
+
+  // Регистрация кнопки действия для уведомления
+  useEffect(() => {
+    const setupNotifications = async () => {
+      try {
+        await LocalNotifications.registerActionTypes({
+          types: [
+            {
+              id: 'WEATHER_ACTIONS',
+              actions: [
+                {
+                  id: 'refresh',
+                  title: 'Обновить',
+                  foreground: true // Открывает приложение при нажатии
+                }
+              ]
+            }
+          ]
+        });
+      } catch (e) {
+        console.log('Action types error', e);
+      }
+    };
+    setupNotifications();
+
+    // Слушаем нажатия на кнопки уведомления
+    const listener = LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
+      if (notification.actionId === 'refresh') {
+        fetchWeather(savedLocation);
+      }
+    });
+
+    return () => {
+      listener.then(l => l.remove());
+    };
+    // eslint-disable-next-line
+  }, [savedLocation]);
 
   useEffect(() => {
     fetchWeather(savedLocation);
@@ -156,6 +196,7 @@ export default function App() {
             id: 1,
             ongoing: keepNotification,
             autoCancel: !keepNotification,
+            actionTypeId: 'WEATHER_ACTIONS' // Привязка кнопки
           }
         ]
       });
@@ -404,6 +445,15 @@ export default function App() {
                   <p>Ветер: {weather.wind.speed} м/с</p>
                 </div>
               </div>
+              
+              <div className="update-row">
+                <span className="last-updated">
+                  Обновлено: {lastUpdated ? lastUpdated.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—'}
+                </span>
+                <button className="refresh-btn" onClick={() => fetchWeather(savedLocation)} title="Обновить погоду">
+                  <Icon name="refresh" size={16} /> Обновить
+                </button>
+              </div>
             </main>
           )}
 
@@ -532,4 +582,4 @@ export default function App() {
       )}
     </div>
   );
-    }
+          }
