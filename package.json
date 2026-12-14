@@ -1,7 +1,7 @@
 {
   "name": "weather-app",
   "private": true,
-  "version": "1.4.3",
+  "version": "1.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,8 @@
     "@capacitor/filesystem": "^7.0.0",
     "@capacitor/geolocation": "^7.0.0",
     "@capacitor/local-notifications": "^7.0.0",
+    "@capawesome-team/capacitor-file-opener": "^7.0.0",
+    "capacitor-native-settings": "^7.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
